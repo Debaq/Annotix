@@ -47,7 +47,8 @@ pub fn update_model_config(
 
 // ─── Detección de metadatos ──────────────────────────────────────────────────
 
-#[tauri::command]
+// Asíncrono: en el hilo principal congelaba la ventana mientras corría.
+#[tauri::command(async)]
 pub fn detect_model_metadata(model_path: String) -> Result<serde_json::Value, String> {
     // Para .onnx: inspección nativa con ort (metadata + shape). Si arroja algo útil,
     // retornar sin invocar Python.
@@ -383,7 +384,8 @@ pub fn parse_model_config(file_path: String) -> Result<ModelConfigResult, String
 
 // ─── Ejecución de inferencia ─────────────────────────────────────────────────
 
-#[tauri::command]
+// Asíncrono: en el hilo principal congelaba la ventana mientras corría.
+#[tauri::command(async)]
 pub fn start_batch_inference(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -404,7 +406,8 @@ pub fn cancel_inference(
     inference_mgr.cancel_inference(&job_id)
 }
 
-#[tauri::command]
+// Asíncrono: en el hilo principal congelaba la ventana mientras corría.
+#[tauri::command(async)]
 pub fn run_single_inference(
     app: AppHandle,
     state: State<'_, AppState>,

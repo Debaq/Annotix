@@ -53,17 +53,18 @@ pub fn new_configured_builder() -> Result<SessionBuilder, String> {
 
 // ─── Fast Preprocess (SIMD resize via fast_image_resize) ────────────────────
 
-/// Redimensiona a `size x size` RGB8 usando fast_image_resize (SIMD, Bilinear).
-/// Mucho más rápido que `image::DynamicImage::resize_exact(Lanczos3)`.
-pub fn fast_resize_to_rgb8(img: &image::DynamicImage, size: u32) -> Result<Vec<u8>, String> {
+/// Redimensiona RGB8 a `dst_w x dst_h` con fast_image_resize (SIMD, bilinear).
+fn resize_rgb8(src: image::RgbImage, dst_w: u32, dst_h: u32) -> Result<Vec<u8>, String> {
     use fast_image_resize as fir;
     use fir::images::Image as FirImage;
 
-    let src_rgb = img.to_rgb8();
-    let (sw, sh) = (src_rgb.width(), src_rgb.height());
-    let src = FirImage::from_vec_u8(sw, sh, src_rgb.into_raw(), fir::PixelType::U8x3)
+    let (sw, sh) = (src.width(), src.height());
+    if (sw, sh) == (dst_w, dst_h) {
+        return Ok(src.into_raw());
+    }
+    let src = FirImage::from_vec_u8(sw, sh, src.into_raw(), fir::PixelType::U8x3)
         .map_err(|e| format!("fir src: {e}"))?;
-    let mut dst = FirImage::new(size, size, fir::PixelType::U8x3);
+    let mut dst = FirImage::new(dst_w, dst_h, fir::PixelType::U8x3);
     let mut resizer = fir::Resizer::new();
     let opts = fir::ResizeOptions::new()
         .resize_alg(fir::ResizeAlg::Convolution(fir::FilterType::Bilinear));
@@ -71,6 +72,135 @@ pub fn fast_resize_to_rgb8(img: &image::DynamicImage, size: u32) -> Result<Vec<u
         .resize(&src, &mut dst, &opts)
         .map_err(|e| format!("fir resize: {e}"))?;
     Ok(dst.into_vec())
+}
+
+/// Cómo se llevó una imagen al tensor cuadrado de entrada del modelo.
+///
+/// Un píxel `(u, v)` de la imagen original cae en `(u·scale + pad_x,
+/// v·scale + pad_y)` del tensor. En letterbox los `pad` son el relleno; en el
+/// recorte central de clasificación son negativos.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Encuadre {
+    pub orig_w: u32,
+    pub orig_h: u32,
+    pub size: u32,
+    pub scale: f64,
+    pub pad_x: f64,
+    pub pad_y: f64,
+}
+
+/// Valor del relleno del letterbox de Ultralytics.
+const GRIS_LETTERBOX: u8 = 114;
+
+/// Letterbox de Ultralytics: escala uniforme al lado largo y relleno gris
+/// centrado. Es lo que ve el modelo al entrenar y al predecir desde `.pt`.
+/// Para clasificación, Ultralytics escala el lado corto y recorta al centro.
+pub fn calcular_encuadre(orig_w: u32, orig_h: u32, size: u32, clasificacion: bool) -> Encuadre {
+    let (w, h, s) = (orig_w as f64, orig_h as f64, size as f64);
+    if clasificacion {
+        let scale = s / w.min(h);
+        let (new_w, new_h) = ((w * scale).round(), (h * scale).round());
+        Encuadre {
+            orig_w,
+            orig_h,
+            size,
+            scale,
+            pad_x: -((new_w - s) / 2.0).round(),
+            pad_y: -((new_h - s) / 2.0).round(),
+        }
+    } else {
+        let scale = (s / w).min(s / h);
+        let (new_w, new_h) = ((w * scale).round(), (h * scale).round());
+        Encuadre {
+            orig_w,
+            orig_h,
+            size,
+            scale,
+            pad_x: ((s - new_w) / 2.0 - 0.1).round(),
+            pad_y: ((s - new_h) / 2.0 - 0.1).round(),
+        }
+    }
+}
+
+/// Lleva la imagen a un lienzo `size x size` RGB8 según el encuadre.
+fn encuadrar_rgb8(rgb: image::RgbImage, enc: &Encuadre) -> Result<Vec<u8>, String> {
+    let size = enc.size as usize;
+    let new_w = ((enc.orig_w as f64 * enc.scale).round() as u32).max(1);
+    let new_h = ((enc.orig_h as f64 * enc.scale).round() as u32).max(1);
+    let escalada = resize_rgb8(rgb, new_w, new_h)?;
+    let (nw, nh) = (new_w as i64, new_h as i64);
+    let (ox, oy) = (enc.pad_x as i64, enc.pad_y as i64);
+
+    let mut lienzo = vec![GRIS_LETTERBOX; size * size * 3];
+    for y in 0..size as i64 {
+        let sy = y - oy;
+        if sy < 0 || sy >= nh {
+            continue;
+        }
+        let x0 = ox.max(0);
+        let x1 = (ox + nw).min(size as i64);
+        if x1 <= x0 {
+            continue;
+        }
+        let src_ini = ((sy * nw + (x0 - ox)) * 3) as usize;
+        let dst_ini = ((y * size as i64 + x0) * 3) as usize;
+        let largo = ((x1 - x0) * 3) as usize;
+        lienzo[dst_ini..dst_ini + largo].copy_from_slice(&escalada[src_ini..src_ini + largo]);
+    }
+    Ok(lienzo)
+}
+
+/// Devuelve las detecciones, que el parser entrega normalizadas al tensor de
+/// entrada, a coordenadas normalizadas de la imagen original. Las cajas de ejes
+/// alineados se recortan al borde extremo por extremo; las que quedan fuera se
+/// descartan. Las OBB conservan su tamaño: recortarlas cambiaría el ángulo.
+pub fn deshacer_encuadre(detections: Vec<Detection>, enc: &Encuadre) -> Vec<Detection> {
+    let s = enc.size as f64;
+    let (ow, oh) = (enc.orig_w as f64, enc.orig_h as f64);
+    let fx = |u: f64| (u * s - enc.pad_x) / enc.scale / ow;
+    let fy = |v: f64| (v * s - enc.pad_y) / enc.scale / oh;
+    let sw = |d: f64| d * s / enc.scale / ow;
+    let sh = |d: f64| d * s / enc.scale / oh;
+
+    detections
+        .into_iter()
+        .filter_map(|mut det| {
+            if det.angle.is_some() {
+                det.x = fx(det.x);
+                det.y = fy(det.y);
+                det.width = sw(det.width);
+                det.height = sh(det.height);
+                let (cx, cy) = (det.x + det.width / 2.0, det.y + det.height / 2.0);
+                if !(0.0..=1.0).contains(&cx) || !(0.0..=1.0).contains(&cy) {
+                    return None;
+                }
+            } else {
+                let x1 = fx(det.x).clamp(0.0, 1.0);
+                let y1 = fy(det.y).clamp(0.0, 1.0);
+                let x2 = fx(det.x + det.width).clamp(0.0, 1.0);
+                let y2 = fy(det.y + det.height).clamp(0.0, 1.0);
+                if x2 - x1 <= 0.0 || y2 - y1 <= 0.0 {
+                    return None;
+                }
+                det.x = x1;
+                det.y = y1;
+                det.width = x2 - x1;
+                det.height = y2 - y1;
+            }
+            if let Some(kpts) = det.keypoints.as_mut() {
+                for k in kpts.iter_mut() {
+                    k.x = fx(k.x).clamp(0.0, 1.0);
+                    k.y = fy(k.y).clamp(0.0, 1.0);
+                }
+            }
+            if let Some(poly) = det.polygon.as_mut() {
+                for p in poly.iter_mut() {
+                    *p = (fx(p.0).clamp(0.0, 1.0), fy(p.1).clamp(0.0, 1.0));
+                }
+            }
+            Some(det)
+        })
+        .collect()
 }
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -183,15 +313,7 @@ pub fn inspect_onnx(model_path: &str) -> Result<OnnxInspection, String> {
     }
 
     // Input size del primer input tensor (dim HxW). Shape típica: [N, C, H, W]
-    let input_size = session.inputs().first().and_then(|inp| {
-        let shape = inp.dtype().tensor_shape()?;
-        let dims: &[i64] = shape;
-        if dims.len() == 4 && dims[2] > 0 && dims[2] == dims[3] {
-            Some(dims[2] as u32)
-        } else {
-            None
-        }
-    });
+    let input_size = tamano_entrada(&session);
 
     // Output shape del primer output
     let output_shape: Vec<i64> = session
@@ -234,13 +356,101 @@ fn parse_names_metadata(raw: &str) -> Option<Vec<String>> {
         return json_value_to_names(&val);
     }
 
-    // Formato Python dict: reemplazar comillas simples por dobles y reintentar
-    let pythonish = trimmed.replace('\'', "\"");
-    if let Ok(val) = serde_json::from_str::<serde_json::Value>(&pythonish) {
-        return json_value_to_names(&val);
-    }
+    // Formato de Python (`repr` de un dict o lista). Antes se cambiaban todas
+    // las `'` por `"`, y un nombre con apóstrofo ("Crohn's") rompía el parseo:
+    // el modelo caía a `class_N` sin avisar.
+    parse_python_names(trimmed)
+}
 
-    None
+/// Lee el `repr` de Python de `{0: 'a', 1: "b's"}` o `['a', 'b']`.
+fn parse_python_names(raw: &str) -> Option<Vec<String>> {
+    let chars: Vec<char> = raw.chars().collect();
+    let mut i = 0usize;
+    let saltar = |i: &mut usize| {
+        while *i < chars.len() && chars[*i].is_whitespace() {
+            *i += 1;
+        }
+    };
+    let cadena = |i: &mut usize| -> Option<String> {
+        let q = *chars.get(*i)?;
+        if q != '\'' && q != '"' {
+            return None;
+        }
+        *i += 1;
+        let mut out = String::new();
+        loop {
+            let c = *chars.get(*i)?;
+            *i += 1;
+            if c == q {
+                return Some(out);
+            }
+            if c != '\\' {
+                out.push(c);
+                continue;
+            }
+            let e = *chars.get(*i)?;
+            *i += 1;
+            match e {
+                'n' => out.push('\n'),
+                't' => out.push('\t'),
+                'r' => out.push('\r'),
+                'x' | 'u' | 'U' => {
+                    let n = match e {
+                        'x' => 2,
+                        'u' => 4,
+                        _ => 8,
+                    };
+                    let hex: String = chars.get(*i..*i + n)?.iter().collect();
+                    *i += n;
+                    out.push(char::from_u32(u32::from_str_radix(&hex, 16).ok()?)?);
+                }
+                otro => out.push(otro),
+            }
+        }
+    };
+
+    saltar(&mut i);
+    let (cierra, es_dict) = match chars.get(i)? {
+        '{' => ('}', true),
+        '[' => (']', false),
+        _ => return None,
+    };
+    i += 1;
+    let mut pares: Vec<(usize, String)> = Vec::new();
+    loop {
+        saltar(&mut i);
+        if *chars.get(i)? == cierra {
+            break;
+        }
+        let idx = if es_dict {
+            let ini = i;
+            while i < chars.len() && chars[i].is_ascii_digit() {
+                i += 1;
+            }
+            let k: usize = chars[ini..i].iter().collect::<String>().parse().ok()?;
+            saltar(&mut i);
+            if *chars.get(i)? != ':' {
+                return None;
+            }
+            i += 1;
+            saltar(&mut i);
+            k
+        } else {
+            pares.len()
+        };
+        pares.push((idx, cadena(&mut i)?));
+        saltar(&mut i);
+        match *chars.get(i)? {
+            ',' => i += 1,
+            c if c == cierra => break,
+            _ => return None,
+        }
+    }
+    if pares.is_empty() {
+        return None;
+    }
+    pares.sort_by_key(|(k, _)| *k);
+    Some(pares.into_iter().map(|(_, n)| n).collect())
 }
 
 fn json_value_to_names(val: &serde_json::Value) -> Option<Vec<String>> {
@@ -308,14 +518,28 @@ fn infer_nc_from_shape(shape: &[i64]) -> (Option<usize>, Option<String>) {
 
 // ─── Main Entry Point ───────────────────────────────────────────────────────
 
-/// Preprocesa una imagen a tensor CHW f32 [3*size*size] listo para ORT.
+/// Preprocesa una imagen a tensor CHW f32 [3*size*size] listo para ORT, con
+/// el encuadre que hay que deshacer en las coordenadas de salida. Las
+/// dimensiones salen del mismo buffer descifrado y decodificado.
 /// Pensado para ejecutarse en thread productor (overlap con session.run).
-pub fn preprocess_image(image_path: &str, input_size: u32) -> Result<Vec<f32>, String> {
-    let img =
-        crate::store::io::abrir_imagen(std::path::Path::new(image_path))?;
+pub fn preprocess_image(
+    image_path: &str,
+    input_size: u32,
+    clasificacion: bool,
+) -> Result<(Vec<f32>, Encuadre), String> {
+    let img = crate::store::io::abrir_imagen(std::path::Path::new(image_path))?;
+    let rgb = img.to_rgb8();
+    if rgb.width() == 0 || rgb.height() == 0 {
+        return Err("Imagen vacía".to_string());
+    }
+    let enc = calcular_encuadre(rgb.width(), rgb.height(), input_size, clasificacion);
+    Ok((tensor_chw(&encuadrar_rgb8(rgb, &enc)?, input_size), enc))
+}
+
+/// Pasa un lienzo RGB8 `size x size` a CHW f32 en 0..1.
+fn tensor_chw(rgb_buf: &[u8], input_size: u32) -> Vec<f32> {
     let isz = input_size as usize;
     let plane = isz * isz;
-    let rgb_buf = fast_resize_to_rgb8(&img, input_size)?;
     let mut input_data = vec![0.0f32; 3 * plane];
     let (r, rest) = input_data.split_at_mut(plane);
     let (g, b) = rest.split_at_mut(plane);
@@ -325,7 +549,19 @@ pub fn preprocess_image(image_path: &str, input_size: u32) -> Result<Vec<f32>, S
         g[i] = rgb_buf[o + 1] as f32 / 255.0;
         b[i] = rgb_buf[o + 2] as f32 / 255.0;
     }
-    Ok(input_data)
+    input_data
+}
+
+/// Tamaño de entrada fijo del modelo (`[N, C, S, S]`), si lo declara.
+pub fn tamano_entrada(session: &Session) -> Option<u32> {
+    session.inputs().first().and_then(|inp| {
+        let dims: &[i64] = inp.dtype().tensor_shape()?;
+        if dims.len() == 4 && dims[2] > 0 && dims[2] == dims[3] {
+            Some(dims[2] as u32)
+        } else {
+            None
+        }
+    })
 }
 
 /// Parámetros de una corrida de inferencia. Van juntos desde el runner hasta
@@ -421,6 +657,25 @@ pub fn run_inference_prepared(
     if task == "classify" || format == OutputFormat::Classification {
         let cls = parse_classification(data0, dims0, conf_threshold)?;
         return Ok(InferenceResult::Classifications(cls));
+    }
+
+    // Los parsers de detección indexan `[batch, a, b]`. Con un formato forzado
+    // por hint la forma puede no serlo: error en vez de pánico.
+    if format != OutputFormat::MultiOutput {
+        if dims0.len() != 3 {
+            return Err(format!(
+                "El formato {} espera una salida 3D y el modelo da {:?}",
+                format.label(),
+                dims0
+            ));
+        }
+        if data0.len() != dims0.iter().product::<usize>() {
+            return Err(format!(
+                "Salida con {} valores para la forma {:?}",
+                data0.len(),
+                dims0
+            ));
+        }
     }
 
     // Proto para segmentación (2do output 4D)
@@ -655,10 +910,10 @@ fn parse_yolov8(
         let mut det = Detection {
             class_id: best_cls,
             confidence: best_score,
-            x: ((cx - w / 2.0) / isz).max(0.0),
-            y: ((cy - h / 2.0) / isz).max(0.0),
-            width: (w / isz).min(1.0),
-            height: (h / isz).min(1.0),
+            x: (cx - w / 2.0) / isz,
+            y: (cy - h / 2.0) / isz,
+            width: w / isz,
+            height: h / isz,
             angle: None,
             keypoints: None,
             polygon: None,
@@ -678,8 +933,8 @@ fn parse_yolov8(
                     let ky = val(extra_offset + k * 3 + 1) as f64 / isz;
                     let kc = val(extra_offset + k * 3 + 2) as f64;
                     kpts.push(Keypoint {
-                        x: kx.clamp(0.0, 1.0),
-                        y: ky.clamp(0.0, 1.0),
+                        x: kx,
+                        y: ky,
                         confidence: if needs_sigmoid { sigmoid(kc) } else { kc },
                     });
                 }
@@ -866,10 +1121,10 @@ fn parse_yolov5(
         detections.push(Detection {
             class_id: best_cls,
             confidence: final_score,
-            x: ((cx - w / 2.0) / isz).max(0.0),
-            y: ((cy - h / 2.0) / isz).max(0.0),
-            width: (w / isz).min(1.0),
-            height: (h / isz).min(1.0),
+            x: (cx - w / 2.0) / isz,
+            y: (cy - h / 2.0) / isz,
+            width: w / isz,
+            height: h / isz,
             angle: None,
             keypoints: None,
             polygon: None,
@@ -909,7 +1164,7 @@ fn parse_yolov10(
         let conf = data[base + 4] as f64;
         let cls_id = data[base + 5] as usize;
 
-        if conf < conf_threshold {
+        if !conf.is_finite() || conf < conf_threshold {
             continue;
         }
 
@@ -922,10 +1177,10 @@ fn parse_yolov10(
         detections.push(Detection {
             class_id: cls_id,
             confidence: conf,
-            x: (x1 / isz).max(0.0),
-            y: (y1 / isz).max(0.0),
-            width: (w / isz).min(1.0),
-            height: (h / isz).min(1.0),
+            x: x1 / isz,
+            y: y1 / isz,
+            width: w / isz,
+            height: h / isz,
             angle: None,
             keypoints: None,
             polygon: None,
@@ -978,14 +1233,14 @@ fn parse_classification(
     let mut results: Vec<Classification> = scores
         .iter()
         .enumerate()
-        .filter(|(_, &s)| s >= conf_threshold)
+        .filter(|(_, &s)| s.is_finite() && s >= conf_threshold)
         .map(|(i, &s)| Classification {
             class_id: i,
             confidence: s,
         })
         .collect();
 
-    results.sort_by(|a, b| b.confidence.partial_cmp(&a.confidence).unwrap());
+    results.sort_by(|a, b| b.confidence.total_cmp(&a.confidence));
 
     log::info!(
         "[ORT/Cls] {} clases sobre threshold (top: id={} conf={:.3})",
@@ -1163,10 +1418,10 @@ fn parse_multi_output(
             // Coordenadas absolutas: [x1, y1, x2, y2] en píxeles
             let (x1, y1, x2, y2) = (c0, c1, c2, c3);
             (
-                (x1 / isz).max(0.0),
-                (y1 / isz).max(0.0),
-                ((x2 - x1) / isz).clamp(0.0, 1.0),
-                ((y2 - y1) / isz).clamp(0.0, 1.0),
+                x1 / isz,
+                y1 / isz,
+                ((x2 - x1) / isz).max(0.0),
+                ((y2 - y1) / isz).max(0.0),
             )
         };
 
@@ -1471,7 +1726,9 @@ fn sigmoid(x: f64) -> f64 {
 }
 
 fn nms(mut detections: Vec<Detection>, iou_threshold: f64) -> Vec<Detection> {
-    detections.sort_by(|a, b| b.confidence.partial_cmp(&a.confidence).unwrap());
+    // Un NaN pasa el filtro de umbral (`NaN < t` es falso): se descarta aquí.
+    detections.retain(|d| d.confidence.is_finite());
+    detections.sort_by(|a, b| b.confidence.total_cmp(&a.confidence));
     let mut keep = Vec::new();
     for det in &detections {
         let dominated = keep.iter().any(|kept: &Detection| {
@@ -1497,5 +1754,101 @@ fn compute_iou(a: &Detection, b: &Detection) -> f64 {
         inter / union
     } else {
         0.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn caja(x: f64, y: f64, w: f64, h: f64) -> Detection {
+        Detection {
+            class_id: 0,
+            confidence: 0.9,
+            x,
+            y,
+            width: w,
+            height: h,
+            angle: None,
+            keypoints: None,
+            polygon: None,
+        }
+    }
+
+    #[test]
+    fn letterbox_como_ultralytics() {
+        // 1280x720 → 640: escala 0.5, 640x360, relleno vertical 140.
+        let enc = calcular_encuadre(1280, 720, 640, false);
+        assert_eq!(enc.scale, 0.5);
+        assert_eq!((enc.pad_x, enc.pad_y), (0.0, 140.0));
+        // Cuadrada: sin relleno.
+        let enc = calcular_encuadre(800, 800, 640, false);
+        assert_eq!((enc.pad_x, enc.pad_y), (0.0, 0.0));
+    }
+
+    #[test]
+    fn lienzo_con_relleno_gris() {
+        let img = image::RgbImage::from_pixel(200, 100, image::Rgb([10, 20, 30]));
+        let enc = calcular_encuadre(200, 100, 64, false);
+        let lienzo = encuadrar_rgb8(img, &enc).unwrap();
+        assert_eq!(lienzo.len(), 64 * 64 * 3);
+        // Primera fila: relleno. Centro: imagen.
+        assert_eq!(&lienzo[0..3], &[GRIS_LETTERBOX; 3]);
+        let centro = (32 * 64 + 32) * 3;
+        assert_eq!(&lienzo[centro..centro + 3], &[10, 20, 30]);
+    }
+
+    #[test]
+    fn deshacer_devuelve_coordenadas_de_la_imagen() {
+        let enc = calcular_encuadre(1280, 720, 640, false);
+        // Caja en el tensor: (160,240)-(480,400) px → imagen (320,200)-(960,520).
+        let det = caja(160.0 / 640.0, 240.0 / 640.0, 320.0 / 640.0, 160.0 / 640.0);
+        let out = deshacer_encuadre(vec![det], &enc);
+        let d = &out[0];
+        assert!((d.x - 320.0 / 1280.0).abs() < 1e-9);
+        assert!((d.y - 200.0 / 720.0).abs() < 1e-9);
+        assert!((d.width - 640.0 / 1280.0).abs() < 1e-9);
+        assert!((d.height - 320.0 / 720.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn caja_al_borde_se_recorta_por_extremo() {
+        let enc = calcular_encuadre(640, 640, 640, false);
+        // Sale por la izquierda: x1=-0.1, x2=0.3 → [0, 0.3].
+        let out = deshacer_encuadre(vec![caja(-0.1, 0.2, 0.4, 0.2)], &enc);
+        assert!((out[0].x - 0.0).abs() < 1e-9);
+        assert!((out[0].width - 0.3).abs() < 1e-9);
+        // Sale por la derecha: x1=0.8, x2=1.2 → [0.8, 1.0].
+        let out = deshacer_encuadre(vec![caja(0.8, 0.2, 0.4, 0.2)], &enc);
+        assert!((out[0].x + out[0].width - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn caja_en_el_relleno_se_descarta() {
+        let enc = calcular_encuadre(1280, 720, 640, false);
+        // Toda dentro de la franja superior de relleno (y < 140 px).
+        let out = deshacer_encuadre(vec![caja(0.2, 0.0, 0.2, 100.0 / 640.0)], &enc);
+        assert!(out.is_empty());
+    }
+
+    #[test]
+    fn nombres_de_python_con_apostrofo() {
+        let n = parse_names_metadata(r#"{0: 'sano', 1: "Crohn's", 2: 'a\'b'}"#).unwrap();
+        assert_eq!(n, vec!["sano", "Crohn's", "a'b"]);
+        let n = parse_names_metadata("['x', 'y']").unwrap();
+        assert_eq!(n, vec!["x", "y"]);
+        let n = parse_names_metadata(r#"{"0": "a", "1": "b"}"#).unwrap();
+        assert_eq!(n, vec!["a", "b"]);
+        assert!(parse_names_metadata("{0: 'a'").is_none());
+    }
+
+    #[test]
+    fn nms_ignora_nan() {
+        let mut a = caja(0.1, 0.1, 0.2, 0.2);
+        a.confidence = f64::NAN;
+        let b = caja(0.5, 0.5, 0.2, 0.2);
+        let out = nms(vec![a, b], 0.45);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].confidence, 0.9);
     }
 }

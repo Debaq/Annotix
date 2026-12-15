@@ -153,7 +153,19 @@ impl InferenceProcessManager {
 
         // Cargar modelo (validar antes de lanzar el thread)
         let mut session = super::ort_runner::load_model(model_path)?;
-        let input_size = config.input_size.unwrap_or(640);
+        // Un modelo con tamaño fijo solo acepta ese tamaño: manda sobre la
+        // configuración. Con ejes dinámicos se usa la configuración o 640.
+        let input_size = match (super::ort_runner::tamano_entrada(&session), config.input_size) {
+            (Some(fijo), Some(pedido)) if fijo != pedido => {
+                log::warn!(
+                    "[ONNX] El modelo exige entrada {fijo}x{fijo}; se ignora inputSize={pedido}"
+                );
+                fijo
+            }
+            (Some(fijo), _) => fijo,
+            (None, pedido) => pedido.unwrap_or(640),
+        };
+        let clasificacion = task == "classify";
         let num_classes = class_names.len();
 
         // Flag de cancelación
@@ -191,9 +203,7 @@ impl InferenceProcessManager {
             type PreprocItem = (
                 usize,
                 String,
-                String,
-                Option<(u32, u32)>,
-                Result<Vec<f32>, String>,
+                Result<(Vec<f32>, super::ort_runner::Encuadre), String>,
             );
             let (tx, rx) = std::sync::mpsc::sync_channel::<PreprocItem>(2);
             let producer_cancel = cancel.clone();
@@ -203,25 +213,23 @@ impl InferenceProcessManager {
                     if producer_cancel.load(Ordering::Relaxed) {
                         break;
                     }
-                    let dims = image::image_dimensions(image_path).ok();
-                    let data = super::ort_runner::preprocess_image(image_path, input_size);
-                    if tx
-                        .send((idx, image_id.clone(), image_path.clone(), dims, data))
-                        .is_err()
+                    let data =
+                        super::ort_runner::preprocess_image(image_path, input_size, clasificacion);
+                    if tx.send((idx, image_id.clone(), data)).is_err()
                     {
                         break;
                     }
                 }
             });
 
-            while let Ok((idx, image_id_s, _image_path, img_dims, data_res)) = rx.recv() {
+            while let Ok((idx, image_id_s, data_res)) = rx.recv() {
                 if cancel.load(Ordering::Relaxed) {
                     break;
                 }
                 let image_id = &image_id_s;
                 let start = std::time::Instant::now();
 
-                let input_data = match data_res {
+                let (input_data, encuadre) = match data_res {
                     Ok(d) => d,
                     Err(err) => {
                         let _ = app_clone.emit(
@@ -236,28 +244,36 @@ impl InferenceProcessManager {
                     }
                 };
 
-                match super::ort_runner::run_inference_prepared(
-                    &mut session,
-                    input_data,
-                    super::ort_runner::InferenceParams {
-                        conf_threshold,
-                        iou_threshold,
-                        input_size,
-                        num_classes,
-                        task: &task_owned,
-                        format_hint: output_format_owned.as_deref(),
-                    },
-                ) {
+                let params = super::ort_runner::InferenceParams {
+                    conf_threshold,
+                    iou_threshold,
+                    input_size,
+                    num_classes,
+                    task: &task_owned,
+                    format_hint: output_format_owned.as_deref(),
+                };
+                // Un pánico en un parser (modelo con una salida inesperada) no
+                // debe matar el hilo: se perderían las anotaciones pendientes y
+                // la UI no recibiría nunca `inference:completed`.
+                let corrida = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    super::ort_runner::run_inference_prepared(&mut session, input_data, params)
+                }))
+                .unwrap_or_else(|_| {
+                    Err("El modelo devolvió una salida que no se pudo interpretar".to_string())
+                });
+                match corrida {
                     Ok(result) => {
                         let ai_annotations = match result {
                             super::ort_runner::InferenceResult::Detections(detections) => {
+                                let detections =
+                                    super::ort_runner::deshacer_encuadre(detections, &encuadre);
                                 detections_to_annotations(
                                     &detections,
                                     &class_names_owned,
                                     &app_clone,
                                     &project_id_owned,
                                     &model_id_owned,
-                                    img_dims,
+                                    (encuadre.orig_w, encuadre.orig_h),
                                 )
                             }
                             super::ort_runner::InferenceResult::Classifications(
@@ -406,7 +422,24 @@ impl InferenceProcessManager {
         let mut study_latencies =
             super::StudyLatencies::new("torch", std::path::PathBuf::from(model_path));
 
+        // stderr se vacía en su propio hilo: si se lee solo al final, un
+        // proceso que escribe mucho en stderr llena la tubería y se bloquea.
+        let lector_stderr = stderr.map(|stderr| {
+            std::thread::spawn(move || {
+                let mut ultimas: std::collections::VecDeque<String> =
+                    std::collections::VecDeque::new();
+                for line in BufReader::new(stderr).lines().map_while(Result::ok) {
+                    if ultimas.len() == 200 {
+                        ultimas.pop_front();
+                    }
+                    ultimas.push_back(line);
+                }
+                ultimas.into_iter().collect::<Vec<_>>().join("\n")
+            })
+        });
+
         std::thread::spawn(move || {
+            let mut completado = false;
             if let Some(stdout) = stdout {
                 let reader = BufReader::new(stdout);
                 for line in reader.lines().map_while(Result::ok) {
@@ -415,6 +448,9 @@ impl InferenceProcessManager {
                             if event["type"].as_str() == Some("result") {
                                 study_latencies
                                     .push(event["inferenceTimeMs"].as_f64().unwrap_or(0.0));
+                            }
+                            if event["type"].as_str() == Some("completed") {
+                                completado = true;
                             }
                             handle_python_event(
                                 &app_clone,
@@ -429,37 +465,38 @@ impl InferenceProcessManager {
             }
             study_latencies.finish();
 
-            // Esperar fin del proceso
-            {
-                let mut procs = processes.lock().unwrap();
-                if let Some(mut child) = procs.remove(&job_id_thread) {
-                    let status = child.wait();
-                    let success = status.map(|s| s.success()).unwrap_or(false);
+            // Esperar fin del proceso. Si ya no está en el mapa, lo canceló
+            // `cancel_inference`, que también lo esperó.
+            let hijo = processes.lock().ok().and_then(|mut p| p.remove(&job_id_thread));
+            let cancelado = hijo.is_none();
+            let exito = hijo
+                .map(|mut child| child.wait().map(|s| s.success()).unwrap_or(false))
+                .unwrap_or(false);
+            let salida_err = lector_stderr
+                .and_then(|h| h.join().ok())
+                .unwrap_or_default();
 
-                    if !success {
-                        if let Some(stderr) = stderr {
-                            let reader = BufReader::new(stderr);
-                            let lines: Vec<String> = reader.lines().map_while(Result::ok).collect();
-                            let _ = app_clone.emit(
-                                "inference:error",
-                                serde_json::json!({
-                                    "jobId": &job_id_thread,
-                                    "error": lines.join("\n"),
-                                }),
-                            );
-                        }
-                    }
-                }
+            if !cancelado && !exito {
+                let _ = app_clone.emit(
+                    "inference:error",
+                    serde_json::json!({
+                        "jobId": &job_id_thread,
+                        "error": if salida_err.is_empty() {
+                            "El proceso de inferencia terminó con error".to_string()
+                        } else {
+                            salida_err
+                        },
+                    }),
+                );
+            } else if !completado {
+                // Cancelado, o el script terminó sin anunciarlo: la UI tiene que
+                // salir de "ejecutando" igual.
+                let _ = app_clone.emit(
+                    "inference:completed",
+                    serde_json::json!({ "jobId": &job_id_thread }),
+                );
             }
 
-            // Limpiar script temporal
-            let script_dir = std::path::PathBuf::from(format!(
-                "{}/inference/{}",
-                directories::ProjectDirs::from("com", "tecmedhub", "annotix")
-                    .map(|p| p.data_dir().to_string_lossy().to_string())
-                    .unwrap_or_default(),
-                &job_id_thread
-            ));
             let _ = std::fs::remove_dir_all(&script_dir);
         });
 
@@ -473,6 +510,8 @@ impl InferenceProcessManager {
             let mut procs = self.processes.lock().map_err(|e| e.to_string())?;
             if let Some(mut child) = procs.remove(job_id) {
                 child.kill().map_err(|e| format!("Error cancelando: {e}"))?;
+                // Sin `wait` el proceso queda zombi hasta que la app se cierra.
+                let _ = child.wait();
                 return Ok(());
             }
         }
@@ -514,23 +553,18 @@ fn handle_python_event(
                         .filter_map(|p| {
                             let class_name = p["className"].as_str()?.to_string();
                             let confidence = p["confidence"].as_f64()?;
+                            let model_class_id = p["classId"].as_u64().unwrap_or(0) as usize;
 
-                            // Buscar clase del proyecto por nombre
-                            let project_class_id = {
-                                use tauri::Manager;
-                                let state = app.state::<AppState>();
-                                state
-                                    .with_project(project_id, |pf| {
-                                        pf.classes
-                                            .iter()
-                                            .find(|c| c.name.eq_ignore_ascii_case(&class_name))
-                                            .map(|c| c.id)
-                                    })
-                                    .ok()
-                                    .flatten()
-                            };
-
-                            let class_id = project_class_id?;
+                            // Misma resolución que la ruta ONNX: mapeo manual,
+                            // nombre, clase única o autocreación. Antes solo se
+                            // buscaba por nombre y lo que no casaba se perdía.
+                            let class_id = resolve_project_class(
+                                app,
+                                project_id,
+                                &class_name,
+                                model_class_id,
+                                model_id,
+                            )?;
 
                             let mut data = p["data"].clone();
                             let mut annotation_type = super::infer_annotation_type(&data);
@@ -693,7 +727,9 @@ fn resolve_project_class(
             } else {
                 model_class_name.to_string()
             };
-            let new_id = pf.classes.len() as i64;
+            // Con ids no contiguos (clases borradas o importadas), `len()`
+            // puede coincidir con un id que ya existe.
+            let new_id = pf.classes.iter().map(|c| c.id + 1).max().unwrap_or(0);
             let color = crate::import::generate_color(new_id as usize);
             pf.classes.push(crate::store::project_file::ClassDef {
                 id: new_id,
@@ -909,11 +945,9 @@ fn detections_to_annotations(
     app: &AppHandle,
     project_id: &str,
     model_id: &str,
-    img_dims: Option<(u32, u32)>,
+    img_dims: (u32, u32),
 ) -> Vec<AnnotationEntry> {
-    let (img_w, img_h) = img_dims
-        .map(|(w, h)| (w as f64, h as f64))
-        .unwrap_or((1.0, 1.0)); // fallback: mantener normalizado
+    let (img_w, img_h) = (img_dims.0 as f64, img_dims.1 as f64);
 
     let mut mapped = 0usize;
     let mut unmapped = 0usize;

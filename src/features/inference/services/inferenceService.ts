@@ -1,5 +1,4 @@
 import { invoke } from '@tauri-apps/api/core';
-import { studyLog } from '../../study/studyLog';
 import { emitAnnotCommit, emitAnnotDelete } from '../../study/studySession';
 import type {
   InferenceModelEntry,
@@ -110,28 +109,20 @@ export const inferenceService = {
     return invoke('cancel_inference', { jobId });
   },
 
-  async runSingleInference(
+  runSingleInference(
     projectId: string,
     modelId: string,
     imageId: string,
     config: InferenceConfig,
   ): Promise<string> {
-    const t0 = performance.now();
-    const jobId = await invoke<string>('run_single_inference', {
+    // `assist.propose` lo emite useInferenceRunner al llegar el resultado: aquí
+    // el trabajo solo acaba de arrancar y todavía no hay propuestas.
+    return invoke<string>('run_single_inference', {
       projectId,
       modelId,
       imageId,
       config,
     });
-    // La propuesta asistida se mide de extremo a extremo: lo que el usuario
-    // espera, no solo lo que tarda el motor.
-    const proposals = await invoke<PredictionEntry[]>('get_predictions', { projectId, imageId })
-      .catch(() => [] as PredictionEntry[]);
-    studyLog.emit('assist.propose', {
-      n_proposals: proposals.length,
-      latency_ms: Math.round(performance.now() - t0),
-    });
-    return jobId;
   },
 
   // ─── Gestión de predicciones ─────────────────────────────────────────────

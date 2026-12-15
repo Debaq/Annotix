@@ -28,7 +28,8 @@ const AMG_PROGRESS_EVENT: &str = "sam:amg_progress";
 /// Carga par encoder+decoder desde el catálogo SAM app-level.
 /// Invalida cache y candidates (cambio de modelo).
 /// Devuelve `pair_id` usado para invalidaciones posteriores.
-#[tauri::command]
+// Asíncrono: en el hilo principal congelaba la ventana mientras corría.
+#[tauri::command(async)]
 pub fn sam_load_model(
     state: State<'_, AppState>,
     sam: State<'_, SamState>,
@@ -66,7 +67,8 @@ pub fn sam_load_model(
 /// Computa (o reutiliza) el embedding de la imagen dada. Idempotente si la
 /// imagen ya está cacheada (mismo `project_id` + `image_id`) y no cambió el
 /// modelo.
-#[tauri::command]
+// Asíncrono: en el hilo principal congelaba la ventana mientras corría.
+#[tauri::command(async)]
 pub fn sam_encode_image(
     state: State<'_, AppState>,
     sam: State<'_, SamState>,
@@ -141,7 +143,8 @@ pub fn sam_encode_image(
 /// hasta 3 máscaras multimask en logits uint8 a 256 lado largo.
 ///
 /// Requiere `sam_encode_image` previo (usa el embedding cacheado).
-#[tauri::command]
+// Asíncrono: en el hilo principal congelaba la ventana mientras corría.
+#[tauri::command(async)]
 pub fn sam_predict(
     sam: State<'_, SamState>,
     prompts: SamPrompts,
@@ -225,16 +228,25 @@ pub fn sam_predict(
         ));
     }
 
-    let count = if prompts.multimask_output {
-        m.min(3)
+    // Sin multimask se devuelve una sola: la de mayor score. El decoder puede
+    // dar 3 igual (export con multimask fijo) y la primera es la de sub-parte.
+    let indices: Vec<usize> = if prompts.multimask_output {
+        (0..m.min(3)).collect()
     } else {
-        1
+        let mejor = (0..m)
+            .max_by(|&a, &b| {
+                let sa = run.scores.get(a).copied().unwrap_or(f32::NEG_INFINITY);
+                let sb = run.scores.get(b).copied().unwrap_or(f32::NEG_INFINITY);
+                sa.total_cmp(&sb)
+            })
+            .unwrap_or(0);
+        vec![mejor]
     };
-    let mut masks_lowres: Vec<Vec<u8>> = Vec::with_capacity(count);
-    let mut scores_out: Vec<f32> = Vec::with_capacity(count);
+    let mut masks_lowres: Vec<Vec<u8>> = Vec::with_capacity(indices.len());
+    let mut scores_out: Vec<f32> = Vec::with_capacity(indices.len());
     let mut lowres_size = (w as u32, h as u32);
 
-    for i in 0..count {
+    for i in indices {
         let slice = &run.masks[i * plane..(i + 1) * plane];
         let u8mask = logits_to_u8(slice);
         let (down, dw, dh) = downscale_u8_mask(&u8mask, w as u32, h as u32, LOWRES_LONG_SIDE)?;
@@ -268,7 +280,8 @@ pub fn sam_predict(
 
 /// Ejecuta AMG sobre la imagen ya encodeada. Emite `sam:amg_progress`.
 /// Guarda el resultado en `SamState.candidates[image_id]` y lo devuelve.
-#[tauri::command]
+// Asíncrono: en el hilo principal congelaba la ventana mientras corría.
+#[tauri::command(async)]
 pub fn sam_auto_generate_masks(
     app: AppHandle,
     _state: State<'_, AppState>,
@@ -356,7 +369,8 @@ pub fn sam_refilter_candidates(
 /// Acepta una máscara candidata: la upscala al tamaño original, la convierte
 /// al formato de la herramienta activa y la elimina del cache.
 /// Devuelve el JSON listo para `AnnotationEntry.data`.
-#[tauri::command]
+// Asíncrono: en el hilo principal congelaba la ventana mientras corría.
+#[tauri::command(async)]
 pub fn sam_accept_mask(
     sam: State<'_, SamState>,
     image_id: String,
@@ -397,7 +411,8 @@ pub fn sam_accept_mask(
 
 /// Acepta la última predicción del modo refinamiento (`sam_predict`) y la
 /// convierte al formato de la herramienta activa. Limpia el stash al finalizar.
-#[tauri::command]
+// Asíncrono: en el hilo principal congelaba la ventana mientras corría.
+#[tauri::command(async)]
 pub fn sam_accept_refine(
     sam: State<'_, SamState>,
     active_multimask_idx: u8,
