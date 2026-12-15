@@ -123,9 +123,8 @@ export function useP2pSession() {
       );
 
       unlisteners.push(
-        await listen<BatchInfo & { projectId: string }>('p2p:batch-assigned', (event) => {
-          const { projectId, ...batch } = event.payload;
-          addBatch(projectId, batch);
+        await listen<{ projectId: string; batch: BatchInfo }>('p2p:batch-assigned', (event) => {
+          addBatch(event.payload.projectId, event.payload.batch);
         })
       );
 
@@ -147,16 +146,18 @@ export function useP2pSession() {
       );
 
       unlisteners.push(
-        await listen<SessionRules & { projectId: string }>('p2p:rules-updated', (event) => {
-          const { projectId, ...rules } = event.payload;
-          updateRules(projectId, rules);
+        // Rust emite `{ projectId, rules }`: antes se guardaba el envoltorio
+        // entero como si fueran las reglas y los permisos quedaban sin definir.
+        await listen<{ projectId: string; rules: SessionRules }>('p2p:rules-updated', (event) => {
+          updateRules(event.payload.projectId, event.payload.rules);
         })
       );
 
       unlisteners.push(
-        await listen<WorkDistribution & { projectId: string }>('p2p:distribution-updated', (event) => {
-          const { projectId, ...dist } = event.payload;
-          setDistribution(projectId, dist);
+        // Igual que las reglas: `{ projectId, distribution }`. Guardar el
+        // envoltorio dejaba la distribución sin `assignments` y rompía el render.
+        await listen<{ projectId: string; distribution: WorkDistribution }>('p2p:distribution-updated', (event) => {
+          setDistribution(event.payload.projectId, event.payload.distribution);
         })
       );
 
@@ -169,9 +170,8 @@ export function useP2pSession() {
       );
 
       unlisteners.push(
-        await listen<PendingApproval & { projectId: string }>('p2p:data-submitted', (event) => {
-          const { projectId, ...approval } = event.payload;
-          addPendingApproval(projectId, approval);
+        await listen<{ projectId: string; approval: PendingApproval }>('p2p:data-submitted', (event) => {
+          addPendingApproval(event.payload.projectId, event.payload.approval);
         })
       );
 
