@@ -70,17 +70,17 @@ impl McpMeta {
         if !path.exists() {
             return Ok(Self::default());
         }
-        let txt = std::fs::read_to_string(&path).map_err(|e| format!("{}: {}", FILE_NAME, e))?;
-        serde_json::from_str(&txt).map_err(|e| format!("{} ilegible: {}", FILE_NAME, e))
+        // Por `io`: en un proyecto cifrado `mcp.json` también va cifrado
+        // (lleva lectores, asignaciones y el hash de cada original).
+        let bytes = crate::store::io::leer_ruta(&path)?;
+        serde_json::from_slice(&bytes).map_err(|e| format!("{} ilegible: {}", FILE_NAME, e))
     }
 
     /// Escritura atómica (.tmp → rename), como `project.json`.
     pub fn save(&self, project_dir: &Path) -> Result<(), String> {
         let path = project_dir.join(FILE_NAME);
-        let tmp = project_dir.join(format!("{}.tmp", FILE_NAME));
         let txt = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        std::fs::write(&tmp, txt).map_err(|e| format!("{}: {}", FILE_NAME, e))?;
-        std::fs::rename(&tmp, &path).map_err(|e| format!("{}: {}", FILE_NAME, e))
+        crate::store::io::escribir_ruta_atomica(&path, txt.as_bytes())
     }
 
     pub fn replication(&self) -> usize {

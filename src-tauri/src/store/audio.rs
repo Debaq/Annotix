@@ -136,7 +136,8 @@ impl AppState {
         let unique_name = format!("{}_{}", &id[..8], file_name);
         let dest = audio_dir.join(&unique_name);
 
-        std::fs::copy(src, &dest).map_err(|e| format!("Error copiando archivo de audio: {}", e))?;
+        // Por `io`: en un proyecto cifrado el audio entra cifrado.
+        crate::store::io::importar_archivo(src, &dest)?;
 
         let original_name = file_name.to_string();
 
@@ -268,7 +269,7 @@ impl AppState {
 
     pub fn get_audio_data(&self, project_id: &str, audio_id: &str) -> Result<Vec<u8>, String> {
         let path = self.get_audio_file_path(project_id, audio_id)?;
-        std::fs::read(&path).map_err(|e| format!("Error leyendo audio: {}", e))
+        crate::store::io::leer_ruta(std::path::Path::new(&path))
     }
 
     /// Registra un archivo de audio ya existente en disco (para ediciones FFmpeg)
@@ -410,10 +411,18 @@ impl AppState {
         std::fs::create_dir_all(&audio_dir)
             .map_err(|e| format!("Error creando directorio audio: {}", e))?;
 
-        let file_name = format!("{}_{}.{}", &audio_id[..8], sentence_id, file_ext);
+        // `sentence_id` y `file_ext` vienen del webview: sin validarlos, un
+        // `../` escribía los bytes decodificados fuera de `audio/`.
+        let ext = file_ext.to_ascii_lowercase();
+        if !["wav", "webm", "ogg", "mp4", "mp3", "m4a", "flac"].contains(&ext.as_str()) {
+            return Err(format!("Extensión de audio no admitida: {file_ext}"));
+        }
+        if !crate::store::state::id_de_proyecto_valido(sentence_id) {
+            return Err("Identificador de oración inválido".to_string());
+        }
+        let file_name = format!("{}_{}.{}", &audio_id[..8], sentence_id, ext);
         let dest = audio_dir.join(&file_name);
-        std::fs::write(&dest, &audio_bytes)
-            .map_err(|e| format!("Error escribiendo archivo de audio: {}", e))?;
+        crate::store::io::escribir_ruta_atomica(&dest, &audio_bytes)?;
 
         // Obtener texto de la oración para usarlo como transcripción
         let sentence_text = self.with_project(project_id, |pf| {

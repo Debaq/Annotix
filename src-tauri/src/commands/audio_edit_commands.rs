@@ -88,7 +88,10 @@ fn run_ffmpeg(args: &[&str]) -> Result<(), String> {
 
 /// Archivo de salida de una edición: de dónde sale y a dónde va.
 struct PreparedOutput {
+    /// Ruta que lee ffmpeg: el original, o su copia en claro si está cifrado.
     src_path: String,
+    /// Mantiene viva la copia en claro hasta que termina la edición.
+    _src_claro: crate::store::io::EnClaro,
     new_name: String,
     out_filename: String,
     out_path: std::path::PathBuf,
@@ -101,7 +104,10 @@ fn prepare_output(
     audio_id: &str,
     prefix: &str,
 ) -> Result<PreparedOutput, String> {
-    let src_path = state.get_audio_file_path(project_id, audio_id)?;
+    let src_claro = crate::store::io::en_claro_para_herramienta(std::path::Path::new(
+        &state.get_audio_file_path(project_id, audio_id)?,
+    ))?;
+    let src_path = src_claro.ruta().to_string_lossy().to_string();
     let src_name = state
         .with_project(project_id, |pf| {
             pf.audio
@@ -120,6 +126,7 @@ fn prepare_output(
 
     Ok(PreparedOutput {
         src_path,
+        _src_claro: src_claro,
         new_name,
         out_filename,
         out_path,
@@ -138,6 +145,8 @@ fn register_output(
     let out_str = out.out_path.to_string_lossy().to_string();
     let duration = probe_duration_ms(&out_str)?;
     let sr = probe_sample_rate(&out_str);
+    // ffmpeg escribe en claro: en un proyecto cifrado se cifra ya.
+    crate::store::io::sellar_en_sitio(&out.out_path)?;
 
     let new_id =
         state.add_audio_from_file(project_id, &out.out_filename, &out.new_name, duration, sr)?;
@@ -302,7 +311,10 @@ pub async fn audio_split(
     p2p.check_permission(&project_id, P2pPermission::UploadData)
         .await?;
 
-    let src_path = state.get_audio_file_path(&project_id, &audio_id)?;
+    let src_claro = crate::store::io::en_claro_para_herramienta(std::path::Path::new(
+        &state.get_audio_file_path(&project_id, &audio_id)?,
+    ))?;
+    let src_path = src_claro.ruta().to_string_lossy().to_string();
     let src_name = state
         .with_project(&project_id, |pf| {
             pf.audio
@@ -347,6 +359,9 @@ pub async fn audio_split(
     let sr_a = probe_sample_rate(&path_a.to_string_lossy());
     let dur_b = probe_duration_ms(&path_b.to_string_lossy())?;
     let sr_b = probe_sample_rate(&path_b.to_string_lossy());
+    drop(src_claro);
+    crate::store::io::sellar_en_sitio(&path_a)?;
+    crate::store::io::sellar_en_sitio(&path_b)?;
 
     let new_id_a = state.add_audio_from_file(&project_id, &filename_a, &name_a, dur_a, sr_a)?;
     let new_id_b = state.add_audio_from_file(&project_id, &filename_b, &name_b, dur_b, sr_b)?;

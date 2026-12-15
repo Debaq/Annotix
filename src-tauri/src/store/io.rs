@@ -91,6 +91,159 @@ pub fn cifrar_para_ruta(ruta_final: &Path, datos: &[u8]) -> Result<Vec<u8>, Stri
     }
 }
 
+/// Escribe un archivo del proyecto por su ruta absoluta de forma atómica
+/// (`.tmp`, volcado y renombrado), cifrado contra la ruta final si hace falta.
+pub fn escribir_ruta_atomica(ruta: &Path, datos: &[u8]) -> Result<(), String> {
+    let datos = cifrar_para_ruta(ruta, datos)?;
+    let mut nombre_tmp = ruta.file_name().ok_or("Ruta sin nombre")?.to_os_string();
+    nombre_tmp.push(".tmp");
+    let tmp = ruta.with_file_name(nombre_tmp);
+    {
+        use std::io::Write;
+        let mut f = std::fs::File::create(&tmp)
+            .map_err(|e| format!("Error escribiendo {tmp:?}: {e}"))?;
+        f.write_all(&datos)
+            .map_err(|e| format!("Error escribiendo {tmp:?}: {e}"))?;
+        f.sync_all()
+            .map_err(|e| format!("Error volcando {tmp:?} a disco: {e}"))?;
+    }
+    std::fs::rename(&tmp, ruta).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("Error renombrando {tmp:?}: {e}")
+    })
+}
+
+/// Trae al proyecto un archivo de fuera (lo que elige el usuario al subir),
+/// cifrándolo si el proyecto está cifrado. Sin cifrado copia sin cargarlo en
+/// memoria, que es lo que hacía el `fs::copy` al que sustituye.
+pub fn importar_archivo(origen: &Path, destino: &Path) -> Result<(), String> {
+    match ruta_relativa(destino) {
+        Some((raiz, _)) if sesion::hay_vault(&raiz) => {
+            let datos =
+                std::fs::read(origen).map_err(|e| format!("Error leyendo {origen:?}: {e}"))?;
+            escribir_ruta_atomica(destino, &datos)
+        }
+        _ => std::fs::copy(origen, destino)
+            .map(|_| ())
+            .map_err(|e| format!("Error copiando {origen:?}: {e}")),
+    }
+}
+
+/// Cifra en su sitio un archivo que una herramienta externa (ffmpeg) acaba de
+/// escribir en claro dentro del proyecto. No hace nada si el proyecto no está
+/// cifrado o si el archivo ya lo está.
+pub fn sellar_en_sitio(ruta: &Path) -> Result<(), String> {
+    let Some((raiz, _)) = ruta_relativa(ruta) else {
+        return Ok(());
+    };
+    if !sesion::hay_vault(&raiz) {
+        return Ok(());
+    }
+    let datos = std::fs::read(ruta).map_err(|e| format!("Error leyendo {ruta:?}: {e}"))?;
+    if cripto::es_cifrado(&datos) {
+        return Ok(());
+    }
+    escribir_ruta_atomica(ruta, &datos)
+}
+
+/// Un archivo del proyecto en una ruta que una herramienta externa puede leer.
+///
+/// ffmpeg abre los archivos por su ruta y no sabe descifrar. Si el archivo está
+/// cifrado se descifra a un temporal fuera del proyecto (fuera también del
+/// alcance del vigilante de P2P), solo legible por el usuario, que se borra al
+/// soltar el valor. Es una salida en claro breve y a propósito, la misma que
+/// hace el preparador de datasets, y está dicha en `docs/cifrado-en-reposo.md`.
+pub struct EnClaro {
+    ruta: std::path::PathBuf,
+    temporal: bool,
+}
+
+impl EnClaro {
+    pub fn ruta(&self) -> &Path {
+        &self.ruta
+    }
+}
+
+impl Drop for EnClaro {
+    fn drop(&mut self) {
+        if self.temporal {
+            let _ = std::fs::remove_file(&self.ruta);
+        }
+    }
+}
+
+/// Carpeta de las copias en claro de [`EnClaro`].
+fn dir_en_claro() -> std::path::PathBuf {
+    std::env::temp_dir().join("annotix-claro")
+}
+
+/// Borra las copias en claro que dejó un cierre abrupto (la app no llegó a
+/// soltarlas). Solo las de más de un día: no hay instancia única, y otra
+/// ventana de la app puede estar usando las recientes.
+pub fn limpiar_en_claro_huerfanos() {
+    let Ok(entradas) = std::fs::read_dir(dir_en_claro()) else {
+        return;
+    };
+    let limite = std::time::Duration::from_secs(24 * 3600);
+    for e in entradas.flatten() {
+        let viejo = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|edad| edad > limite);
+        if viejo {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+/// Ver [`EnClaro`].
+pub fn en_claro_para_herramienta(ruta: &Path) -> Result<EnClaro, String> {
+    let mut cabecera = [0u8; 8];
+    let leida = {
+        use std::io::Read;
+        let mut f =
+            std::fs::File::open(ruta).map_err(|e| format!("Error abriendo {ruta:?}: {e}"))?;
+        f.read(&mut cabecera).unwrap_or(0)
+    };
+    if !cripto::es_cifrado(&cabecera[..leida]) {
+        return Ok(EnClaro {
+            ruta: ruta.to_path_buf(),
+            temporal: false,
+        });
+    }
+    let datos = leer_ruta(ruta)?;
+    let dir = dir_en_claro();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Error creando {dir:?}: {e}"))?;
+    let ext = ruta
+        .extension()
+        .map(|e| format!(".{}", e.to_string_lossy()))
+        .unwrap_or_default();
+    let tmp = dir.join(format!("{}{ext}", uuid::Uuid::new_v4()));
+    {
+        use std::io::Write;
+        let mut opciones = std::fs::OpenOptions::new();
+        opciones.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opciones.mode(0o600);
+        }
+        let mut f = opciones
+            .open(&tmp)
+            .map_err(|e| format!("Error creando {tmp:?}: {e}"))?;
+        f.write_all(&datos).map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            format!("Error escribiendo {tmp:?}: {e}")
+        })?;
+    }
+    Ok(EnClaro {
+        ruta: tmp,
+        temporal: true,
+    })
+}
+
 /// Copia un archivo del proyecto a un destino de fuera **en claro**.
 ///
 /// Es lo que usan los preparadores de dataset: Python no sabe descifrar, y un

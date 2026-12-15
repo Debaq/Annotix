@@ -84,7 +84,8 @@ pub async fn upload_video(
 
     let unique_name = format!("{}_{}", uuid::Uuid::new_v4(), file_name);
     let dest = videos_dir.join(&unique_name);
-    std::fs::copy(&source, &dest).map_err(|e| format!("Error copiando video: {}", e))?;
+    // Por `io`: en un proyecto cifrado el video entra cifrado.
+    crate::store::io::importar_archivo(&source, &dest)?;
 
     let video_id = state.create_video(
         &project_id,
@@ -203,11 +204,16 @@ async fn launch_extraction(
     let vid = video_id.to_string();
 
     let joined = tauri::async_runtime::spawn_blocking(move || {
+        // ffmpeg abre el video por ruta: si está cifrado, se le da una copia
+        // temporal en claro que se borra al terminar la extracción.
+        let claro = crate::store::io::en_claro_para_herramienta(std::path::Path::new(
+            &video_path_str,
+        ))?;
         do_extract_frames(
             &app_bg,
             &pid,
             &vid,
-            &video_path_str,
+            &claro.ruta().to_string_lossy(),
             fps_extraction,
             estimated_total,
             existing_frames,
@@ -590,7 +596,12 @@ fn do_extract_frames(
             // Generar thumbnail (256px max) — siempre JPG para uniformidad con el resto
             let thumb = dynamic_img.thumbnail(256, 256);
             let thumb_path = thumb_dir.join(format!("{}.jpg", image_id));
-            let _ = thumb.save(&thumb_path);
+            // `save` escribe por su cuenta y se saltaba el cifrado.
+            let _ = crate::store::io::guardar_imagen(
+                &thumb_path,
+                &thumb,
+                image::ImageFormat::Jpeg,
+            );
 
             *fc += 1;
 

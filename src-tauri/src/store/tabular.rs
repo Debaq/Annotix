@@ -42,9 +42,8 @@ impl AppState {
         let safe_name = format!("{}_{}", &entry_id[..8], sanitize_filename(file_name));
         let dest = tabular_dir.join(&safe_name);
 
-        // Copy file
-        std::fs::copy(source_path, &dest)
-            .map_err(|e| format!("Error copiando archivo CSV: {}", e))?;
+        // Por `io`: en un proyecto cifrado el CSV entra cifrado.
+        crate::store::io::importar_archivo(std::path::Path::new(source_path), &dest)?;
 
         // Parse CSV to get column info
         let (columns, row_count) = parse_csv_columns(&dest)?;
@@ -90,12 +89,7 @@ impl AppState {
         let dest = tabular_dir.join(&file_name);
 
         // Create CSV with only headers
-        let mut wtr = csv::Writer::from_path(&dest)
-            .map_err(|e| format!("Error creando archivo CSV: {}", e))?;
-        wtr.write_record(&columns)
-            .map_err(|e| format!("Error escribiendo headers: {}", e))?;
-        wtr.flush()
-            .map_err(|e| format!("Error finalizando archivo: {}", e))?;
+        crate::store::io::escribir_ruta_atomica(&dest, &csv_a_bytes(&columns, &[])?)?;
 
         let column_info = columns
             .into_iter()
@@ -151,27 +145,10 @@ impl AppState {
 
         let dest = tabular_dir.join(&file_name);
 
-        // Se escribe a un temporal y se renombra: si falla a mitad (disco lleno,
-        // fila con otro número de columnas) el CSV original queda intacto.
-        let tmp = tabular_dir.join(format!("{}.tmp", file_name));
-        let escrito = (|| -> Result<(), String> {
-            let mut wtr = csv::Writer::from_path(&tmp)
-                .map_err(|e| format!("Error abriendo archivo CSV: {}", e))?;
-            wtr.write_record(&headers)
-                .map_err(|e| format!("Error escribiendo headers: {}", e))?;
-            for row in &rows {
-                wtr.write_record(row)
-                    .map_err(|e| format!("Error escribiendo fila: {}", e))?;
-            }
-            wtr.flush()
-                .map_err(|e| format!("Error finalizando archivo: {}", e))
-        })();
-        if let Err(e) = escrito {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(e);
-        }
-        std::fs::rename(&tmp, &dest)
-            .map_err(|e| format!("Error reemplazando el CSV: {}", e))?;
+        // Se arma entero en memoria y se escribe de forma atómica: si falla a
+        // mitad (fila con otro número de columnas, disco lleno) el CSV original
+        // queda intacto. En un proyecto cifrado se cifra contra la ruta final.
+        crate::store::io::escribir_ruta_atomica(&dest, &csv_a_bytes(&headers, &rows)?)?;
 
         // Re-parse to update metadata
         let (columns, row_count) = parse_csv_columns(&dest)?;
@@ -204,10 +181,7 @@ impl AppState {
         })??;
 
         let path = tabular_dir.join(&file_name);
-        let mut rdr = csv::ReaderBuilder::new()
-            .has_headers(true)
-            .from_path(&path)
-            .map_err(|e| format!("Error leyendo CSV: {}", e))?;
+        let mut rdr = lector_csv(&path)?;
 
         let headers: Vec<String> = rdr
             .headers()
@@ -291,13 +265,33 @@ fn sanitize_filename(name: &str) -> String {
     }
 }
 
+/// Lector de un CSV del proyecto, descifrado si hace falta.
+pub(crate) fn lector_csv(
+    path: &std::path::Path,
+) -> Result<csv::Reader<std::io::Cursor<Vec<u8>>>, String> {
+    let bytes = crate::store::io::leer_ruta(path)?;
+    Ok(csv::ReaderBuilder::new()
+        .has_headers(true)
+        .from_reader(std::io::Cursor::new(bytes)))
+}
+
+/// Un CSV completo en memoria.
+fn csv_a_bytes(headers: &[String], rows: &[Vec<String>]) -> Result<Vec<u8>, String> {
+    let mut wtr = csv::Writer::from_writer(Vec::new());
+    wtr.write_record(headers)
+        .map_err(|e| format!("Error escribiendo headers: {}", e))?;
+    for row in rows {
+        wtr.write_record(row)
+            .map_err(|e| format!("Error escribiendo fila: {}", e))?;
+    }
+    wtr.into_inner()
+        .map_err(|e| format!("Error finalizando CSV: {}", e))
+}
+
 /// Parse a CSV file and return column info + row count.
 /// Column statistics are sampled from the first 10,000 rows to avoid OOM on large files.
 fn parse_csv_columns(path: &PathBuf) -> Result<(Vec<TabularColumnInfo>, usize), String> {
-    let mut rdr = csv::ReaderBuilder::new()
-        .has_headers(true)
-        .from_path(path)
-        .map_err(|e| format!("Error leyendo CSV: {}", e))?;
+    let mut rdr = lector_csv(path)?;
 
     let headers: Vec<String> = rdr
         .headers()

@@ -4439,3 +4439,85 @@ fn los_nombres_repetidos_se_desambiguan() {
         ["IM0001.png", "IM0001_2.png", "im0001_3.jpg", "carpeta_otra.png"]
     );
 }
+
+/// Audio, CSV y lo que escribe ffmpeg entran cifrados en un proyecto cifrado,
+/// y se leen en claro por la app. Antes se copiaban con `fs::copy` y quedaban
+/// legibles en disco, y los que cifraba la conversión dejaban de leerse.
+#[test]
+fn audio_csv_y_salidas_de_ffmpeg_quedan_cifrados() {
+    use crate::crypto::vault::Vault;
+    use crate::store::state::AppState;
+
+    let tmp = TempDir::new().unwrap();
+    let proyectos = tmp.path().join("proyectos");
+    fs::create_dir_all(&proyectos).unwrap();
+    let state = AppState::with_data_dir(tmp.path().join("data")).unwrap();
+    state.config.lock().unwrap().projects_dir = Some(proyectos);
+    let pid = state.create_project("p", "audio-classification", &[], None).unwrap();
+    let dir = state.project_dir(&pid).unwrap();
+    let (vault, clave) = Vault::crear(FRASE_TEST, "test").unwrap();
+    vault.escribir(&dir).unwrap();
+    sesion::desbloquear(&dir, clave);
+
+    let fuera = tmp.path().join("fuera");
+    fs::create_dir_all(&fuera).unwrap();
+
+    // Audio subido y grabado.
+    let wav = fuera.join("voz.wav");
+    fs::write(&wav, b"RIFF audio de un paciente").unwrap();
+    let aid = state.upload_audio(&pid, &wav.to_string_lossy(), 1000, 16000, "es").unwrap();
+    assert_eq!(state.get_audio_data(&pid, &aid).unwrap(), b"RIFF audio de un paciente");
+
+    // CSV subido y editado.
+    let csv = fuera.join("tabla.csv");
+    fs::write(&csv, "edad,dx\n40,a\n").unwrap();
+    let entry = state.upload_tabular_file(&pid, &csv.to_string_lossy(), "tabla.csv").unwrap();
+    assert_eq!(entry.rows, 1);
+    state
+        .update_tabular_rows(&pid, &entry.id, vec![vec!["41".into(), "b".into()], vec!["50".into(), "c".into()]])
+        .unwrap();
+    let vista = state.get_tabular_preview(&pid, &entry.id, 10).unwrap();
+    assert_eq!(vista.rows, vec![vec!["41", "b"], vec!["50", "c"]]);
+
+    // Lo que ffmpeg lee y escribe.
+    let audio_path = PathBuf::from(state.get_audio_file_path(&pid, &aid).unwrap());
+    let claro = store_io::en_claro_para_herramienta(&audio_path).unwrap();
+    let ruta_claro = claro.ruta().to_path_buf();
+    assert!(!ruta_claro.starts_with(&dir), "la copia en claro no va dentro del proyecto");
+    assert_eq!(fs::read(&ruta_claro).unwrap(), b"RIFF audio de un paciente");
+    drop(claro);
+    assert!(!ruta_claro.exists(), "la copia en claro se borra al soltarla");
+
+    let salida = dir.join("audio").join("editado.wav");
+    fs::write(&salida, b"salida de ffmpeg").unwrap();
+    store_io::sellar_en_sitio(&salida).unwrap();
+    store_io::sellar_en_sitio(&salida).unwrap(); // idempotente
+    assert_eq!(store_io::leer_ruta(&salida).unwrap(), b"salida de ffmpeg");
+
+    // Ningún archivo de datos queda en claro.
+    fn recorrer(d: &Path, out: &mut Vec<PathBuf>) {
+        for e in fs::read_dir(d).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                recorrer(&p, out);
+            } else {
+                out.push(p);
+            }
+        }
+    }
+    let mut todos = Vec::new();
+    recorrer(&dir, &mut todos);
+    for p in todos {
+        let nombre = p.file_name().unwrap().to_string_lossy().to_string();
+        if nombre == crate::crypto::vault::FILE_NAME || nombre == crate::audit::log::FILE_NAME {
+            continue;
+        }
+        let bytes = fs::read(&p).unwrap();
+        assert!(
+            crate::crypto::es_cifrado(&bytes),
+            "{} quedó en claro",
+            p.strip_prefix(&dir).unwrap().display()
+        );
+    }
+    sesion::bloquear(&dir);
+}

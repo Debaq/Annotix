@@ -212,6 +212,9 @@ pub fn run() {
                     .build(),
             )?;
 
+            // Copias en claro para ffmpeg que un cierre abrupto dejó atrás.
+            crate::store::io::limpiar_en_claro_huerfanos();
+
             if let Some(_window) = app.get_webview_window("main") {
                 // Permitir acceso al micrófono en WebKitGTK (Linux)
                 #[cfg(target_os = "linux")]

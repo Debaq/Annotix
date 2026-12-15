@@ -95,6 +95,8 @@ lo que impide que borrar el final del registro pase inadvertido.
 | **Dataset preparado (`training/`)** | **En claro, a propósito**: lo lee Python, que no sabe descifrar |
 | Exportar (ZIP, carpetas, `.tix`, audio, series) | En claro: eso es exportar |
 | P2P | Lo que llega del par entra cifrado si el proyecto local lo está |
+| Audio, vídeo y CSV subidos, grabaciones TTS, miniaturas de fotogramas, `mcp.json` | Entran cifrados (`io::importar_archivo`, `escribir_ruta_atomica`, `guardar_imagen`) y la app los lee descifrados |
+| **ffmpeg (edición de audio, extracción de fotogramas)** | **Copia en claro temporal**: ffmpeg abre por ruta y no sabe descifrar. Va a `{tmp}/annotix-claro/`, con permisos 0600, y se borra al terminar. Lo que escribe ffmpeg en el proyecto se cifra en cuanto termina (`io::sellar_en_sitio`) |
 
 Las dos primeras filas de abajo son salidas reales del ámbito cifrado y están
 dichas en la pantalla donde se activa, no sólo aquí.
@@ -133,6 +135,13 @@ por eso esa función existe. Sacarla queda anotado en la auditoría
 - **Rotar la clave de proyecto.** Se puede cambiar la frase y añadir o quitar
   ranuras, pero no volver a cifrar todo con una clave nueva — que es lo que hace
   falta cuando una clave compartida se filtra.
+- **Las copias en claro para ffmpeg** se borran al terminar; un cierre abrupto
+  las deja en `{tmp}/annotix-claro/` hasta el siguiente arranque, que borra las
+  de más de un día (las recientes pueden ser de otra ventana de la app). Y el
+  descifrado carga el archivo entero en memoria: un vídeo de varios gigas pesa
+  eso en RAM mientras dura la extracción.
+- **El servidor MCP** corre en otro proceso, sin la clave en memoria: no abre
+  proyectos cifrados.
 - **Probado en Linux.** El llavero en macOS y Windows usa los almacenes nativos
   del crate `keyring` y no se ha podido ejecutar aquí.
 
