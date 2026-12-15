@@ -217,6 +217,18 @@ jobs:
           $commit = (git rev-parse --short HEAD)
           "// Auto-generado por CI`nexport const BUILD_NUMBER = 0;`nexport const BUILD_CODE = `"${{ github.ref_name }}`";`nexport const BUILD_DATE = `"$date`";`nexport const BUILD_COMMIT = `"$commit`";" | Set-Content src/lib/buildInfo.ts
 
+      # ort-sys 2.0.0-rc.12 copia las DLL (DirectML) a `OUT_DIR.ancestors().nth(3)`
+      # y a sus subcarpetas `examples` y `deps`. Con el layout de build de Cargo
+      # nuevo (Rust >= 1.100: build\<pkg>\<hash>\out) ese ancestro es
+      # target\release\build, donde `examples` no existe, y el build script
+      # entra en pánico con "The system cannot find the path specified".
+      - name: Carpetas que espera el build script de ort-sys
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path `
+            src-tauri\target\release\build\examples, `
+            src-tauri\target\release\build\deps | Out-Null
+
       - name: Build Tauri (sin ffmpeg-build, usa FFMPEG_DIR pre-compilado)
         run: pnpm exec tauri build -- --no-default-features
         env:
