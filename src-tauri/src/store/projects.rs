@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 
 use crate::store::io;
-use crate::store::project_file::{ClassDef, P2pDownloadStatus, ProjectFile, SplitPolicy};
+use crate::store::project_file::{
+    AnnotationEntry, ClassDef, P2pDownloadStatus, ProjectFile, SplitPolicy,
+};
 use crate::store::state::AppState;
 
 use super::project_file::ImageEntry;
@@ -71,6 +73,15 @@ pub struct ProjectMetadata {
     pub created: f64,
     pub updated: f64,
     pub version: String,
+}
+
+/// Uso de una clase en el proyecto. Ver `AppState::class_usage`.
+#[derive(Debug, Default, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct ClassUsage {
+    pub annotations: usize,
+    pub tracks: usize,
+    pub audio: usize,
+    pub timeseries: usize,
 }
 
 impl AppState {
@@ -414,6 +425,44 @@ impl AppState {
         })
     }
 
+    /// Cuánto hay etiquetado con cada clase: anotaciones de imagen (incluidas
+    /// las capas de lectura), tracks de vídeo, audios y eventos, y anotaciones de
+    /// series. Es lo que se pierde al borrar la clase, y el diálogo lo enseña
+    /// antes de guardar.
+    pub fn class_usage(
+        &self,
+        project_id: &str,
+    ) -> Result<std::collections::HashMap<i64, ClassUsage>, String> {
+        self.with_project(project_id, |pf| {
+            let mut uso: std::collections::HashMap<i64, ClassUsage> = Default::default();
+            for img in &pf.images {
+                for ann in &img.annotations {
+                    uso.entry(ann.class_id).or_default().annotations += 1;
+                }
+                for ann in img.readings.iter().flat_map(|r| r.annotations.iter()) {
+                    uso.entry(ann.class_id).or_default().annotations += 1;
+                }
+            }
+            for tr in pf.videos.iter().flat_map(|v| v.tracks.iter()) {
+                uso.entry(tr.class_id).or_default().tracks += 1;
+            }
+            for a in &pf.audio {
+                if let Some(cid) = a.class_id {
+                    uso.entry(cid).or_default().audio += 1;
+                }
+                for ev in &a.events {
+                    uso.entry(ev.class_id).or_default().audio += 1;
+                }
+            }
+            for ann in pf.timeseries.iter().flat_map(|t| t.annotations.iter()) {
+                if let Some(cid) = ann.class_id {
+                    uso.entry(cid).or_default().timeseries += 1;
+                }
+            }
+            uso
+        })
+    }
+
     /// Guarda las clases con renumeración de IDs por posición y remapeo de referencias.
     /// El array de entrada define el nuevo orden; las IDs se reasignan 0..N-1.
     /// Las anotaciones, tracks, eventos, etc., que referencian una clase existente se remapean.
@@ -448,15 +497,39 @@ impl AppState {
                 .collect();
 
             // Remapear anotaciones de imágenes (descartar huérfanas)
+            let remapear = |anns: &mut Vec<AnnotationEntry>| {
+                anns.retain_mut(|ann| match id_map.get(&ann.class_id) {
+                    Some(&new_id) => {
+                        ann.class_id = new_id;
+                        true
+                    }
+                    None => false,
+                });
+            };
             for img in pf.images.iter_mut() {
-                img.annotations
-                    .retain_mut(|ann| match id_map.get(&ann.class_id) {
-                        Some(&new_id) => {
-                            ann.class_id = new_id;
-                            true
-                        }
-                        None => false,
-                    });
+                let tenia = !img.annotations.is_empty();
+                remapear(&mut img.annotations);
+                // Las capas de cada lector y las etiquetas rechazadas llevan el
+                // mismo `class_id` que la capa consolidada. Sin remapearlas, tras
+                // reordenar o borrar una clase el acuerdo entre evaluadores se
+                // calculaba contra clases que ya eran otras.
+                for lectura in img.readings.iter_mut() {
+                    remapear(&mut lectura.annotations);
+                }
+                img.rejected.retain_mut(|r| match id_map.get(&r.class_id) {
+                    Some(&new_id) => {
+                        r.class_id = new_id;
+                        true
+                    }
+                    None => false,
+                });
+                // Si el borrado se llevó todas las anotaciones, la imagen vuelve
+                // a estar pendiente: "anotada" y vacía descuadra la galería, los
+                // filtros y el reparto de trabajo.
+                if tenia && img.annotations.is_empty() && !img.is_background {
+                    img.status = "pending".to_string();
+                    img.annotated = None;
+                }
                 // Predicciones no referencian project class_id directamente; se omiten.
             }
 

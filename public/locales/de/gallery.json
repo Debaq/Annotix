@@ -36,5 +36,7 @@
   "expand": "Galerie erweitern (G)",
   "hide": "Galerie ausblenden",
   "show": "Galerie anzeigen (G)",
-  "toggleMode": "Kompakte Galerie (G)"
+  "toggleMode": "Kompakte Galerie (G)",
+  "uploadFailed": "{{failed}} Bilder konnten nicht hochgeladen werden ({{ok}} wurden hinzugefügt)",
+  "uploadFailedAll": "Das Projekt wurde erstellt, aber die ersten Bilder konnten nicht hochgeladen werden"
 }

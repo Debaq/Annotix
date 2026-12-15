@@ -34,12 +34,21 @@ pub struct ImportStats {
 pub struct ImportResult {
     pub project_id: String,
     pub stats: ImportStats,
+    #[serde(default)]
+    pub warnings: Vec<String>,
 }
 
 /// Resultado interno de un importador: clases + datos de imágenes.
 pub struct ImportData {
     pub classes: Vec<ClassDef>,
     pub images: Vec<ImageImportData>,
+    /// Lo que se descartó al leer (imágenes ilegibles, anotaciones inválidas).
+    /// Se le enseña al usuario: un dataset importado a medias sin decirlo es peor
+    /// que uno que falla.
+    pub warnings: Vec<String>,
+    /// Tipo de proyecto que el importador dedujo al leer los datos, cuando sabe
+    /// más que el detector (que solo mira nombres de archivo y una muestra).
+    pub project_type: Option<String>,
 }
 
 pub struct ImageImportData {
@@ -191,12 +200,14 @@ pub fn import_dataset(
 
     // Crear proyecto usando AppState
     emit_phase("saving", 50.0, 0, import_data.images.len());
-    let project_id = state.create_project(
-        project_name,
-        &detection.project_type,
-        &import_data.classes,
-        None,
-    )?;
+    for aviso in &import_data.warnings {
+        log::warn!("Importación ({}): {}", detection.format, aviso);
+    }
+    let project_type = import_data
+        .project_type
+        .as_deref()
+        .unwrap_or(&detection.project_type);
+    let project_id = state.create_project(project_name, project_type, &import_data.classes, None)?;
 
     // Guardar imágenes (throttle progreso ~10/seg)
     let total_imgs = import_data.images.len();
@@ -235,5 +246,6 @@ pub fn import_dataset(
             classes_count: import_data.classes.len(),
             annotations_count: total_annotations,
         },
+        warnings: import_data.warnings,
     })
 }

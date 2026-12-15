@@ -70,6 +70,11 @@ impl AppState {
     }
 
     pub fn project_dir(&self, project_id: &str) -> Result<PathBuf, String> {
+        // Un id con separadores, `..` o absoluto sacaba la ruta de la carpeta de
+        // proyectos (y de ahí a `remove_dir_all`, vault, conversiones).
+        if !id_de_proyecto_valido(project_id) {
+            return Err(format!("Identificador de proyecto inválido: {project_id:?}"));
+        }
         let projects_dir = self.projects_dir()?;
         Ok(projects_dir.join(project_id))
     }
@@ -207,5 +212,32 @@ impl AppState {
                 },
             );
         }
+    }
+}
+
+
+/// Un id de proyecto es un nombre simple (UUID en la práctica): sin separadores,
+/// sin `..`, sin vacío.
+pub fn id_de_proyecto_valido(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+#[cfg(test)]
+mod id_tests {
+    use super::*;
+
+    #[test]
+    fn project_dir_rechaza_ids_que_escapan() {
+        let tmp = tempfile::tempdir().unwrap();
+        let st = AppState::with_data_dir(tmp.path().join("d")).unwrap();
+        st.config.lock().unwrap().projects_dir = Some(tmp.path().join("p"));
+        for malo in ["", "..", "../x", "a/b", "/etc", "a\\b", "a.b"] {
+            assert!(st.project_dir(malo).is_err(), "{malo}");
+        }
+        assert!(st.project_dir("550e8400-e29b-41d4-a716-446655440000").is_ok());
     }
 }

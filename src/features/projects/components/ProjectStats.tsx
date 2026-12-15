@@ -1,16 +1,17 @@
 import { useTranslation } from 'react-i18next';
 import { useCurrentProject } from '../hooks/useCurrentProject';
-import { useImages } from '../../gallery/hooks/useImages';
+import { useAllProjectImages } from '../../gallery/hooks/useImages';
 
 export function ProjectStats() {
   const { t } = useTranslation();
   const { project } = useCurrentProject();
-  const { images } = useImages();
+  const { images } = useAllProjectImages();
 
   if (!project) return null;
 
   const totalImages = images.length;
-  const annotatedImages = images.filter((img) => img.annotations.length > 0).length;
+  // Un negativo confirmado (isBackground) es trabajo terminado aunque no tenga cajas.
+  const annotatedImages = images.filter((img) => img.annotations.length > 0 || img.isBackground).length;
   const totalAnnotations = images.reduce((sum, img) => sum + img.annotations.length, 0);
   const progress = totalImages > 0 ? (annotatedImages / totalImages) * 100 : 0;
 

@@ -36,5 +36,7 @@
   "expand": "Expandir galeria (G)",
   "hide": "Ocultar galeria",
   "show": "Mostrar galeria (G)",
-  "toggleMode": "Galeria compacta (G)"
+  "toggleMode": "Galeria compacta (G)",
+  "uploadFailed": "{{failed}} imagens não puderam ser enviadas ({{ok}} foram adicionadas)",
+  "uploadFailedAll": "O projeto foi criado, mas não foi possível enviar as imagens iniciais"
 }

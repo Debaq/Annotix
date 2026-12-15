@@ -6,7 +6,7 @@ import { useCurrentProject } from '@/features/projects/hooks/useCurrentProject';
 import { useToast } from '@/components/hooks/use-toast';
 import { confirm } from '@/lib/dialogs';
 import { useUIStore } from '@/features/core/store/uiStore';
-import { useTabularData, TabularDataEntry } from '../hooks/useTabularData';
+import { useTabularData, TabularDataEntry, ALL_ROWS } from '../hooks/useTabularData';
 import { DataPreviewTable } from './DataPreviewTable';
 import { ColumnSelector } from './ColumnSelector';
 import { DataTableEditor } from './DataTableEditor';
@@ -49,6 +49,13 @@ export function TabularView() {
       loadPreview(dataEntries[0].id);
     }
   }, [dataEntries, selectedEntry, loadPreview]);
+
+  // El editor reescribe el CSV completo con las filas que tiene: solo puede
+  // abrirse sobre la tabla entera, nunca sobre la vista previa de 100 filas.
+  const selectedId = selectedEntry?.id;
+  useEffect(() => {
+    if (activeTab === 'edit' && selectedId) loadPreview(selectedId, ALL_ROWS);
+  }, [activeTab, selectedId, loadPreview]);
 
   // Sync selected entry with dataEntries
   useEffect(() => {
@@ -364,7 +371,7 @@ export function TabularView() {
                       <div className="flex items-center justify-center p-8">
                         <i className="fas fa-spinner fa-spin text-2xl text-muted-foreground"></i>
                       </div>
-                    ) : preview ? (
+                    ) : preview && preview.rows.length >= preview.totalRows ? (
                       <DataTableEditor
                         columns={preview.columns}
                         initialRows={preview.rows}

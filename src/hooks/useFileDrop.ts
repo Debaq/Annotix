@@ -3,12 +3,20 @@ import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { useUIStore } from '@/features/core/store/uiStore';
 import { imageService } from '@/features/gallery/services/imageService';
 import * as tauriDb from '@/lib/tauriDb';
+import { useUploadFailureToast } from '@/hooks/useUploadFailureToast';
 
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'bmp', 'gif'];
 
 function getExtension(path: string): string {
   return path.split('.').pop()?.toLowerCase() ?? '';
 }
+
+// Tipos de proyecto que aceptan imágenes; soltar un archivo con otro tipo de
+// proyecto abierto (audio, series, tabular) lo subiría a donde no corresponde.
+const IMAGE_PROJECT_TYPES = [
+  'bbox', 'mask', 'polygon', 'keypoints', 'landmarks', 'obb',
+  'classification', 'multi-label-classification', 'instance-segmentation',
+];
 
 function isImagePath(path: string): boolean {
   return IMAGE_EXTENSIONS.includes(getExtension(path));
@@ -32,10 +40,13 @@ export function useFileDrop(): FileDropState {
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [fileCount, setFileCount] = useState(0);
+  const avisarFallos = useUploadFailureToast();
 
   const handleDrop = useCallback(async (paths: string[]) => {
     const projectId = useUIStore.getState().currentProjectId;
     if (!projectId) return;
+    const proyecto = await tauriDb.getProject(projectId).catch(() => null);
+    if (!proyecto || !IMAGE_PROJECT_TYPES.includes(proyecto.type)) return;
 
     const imagePaths = paths.filter(isImagePath);
     const pdfPaths = paths.filter(isPdfPath);
@@ -45,7 +56,7 @@ export function useFileDrop(): FileDropState {
     setFileCount(imagePaths.length + pdfPaths.length);
     try {
       if (imagePaths.length > 0) {
-        await imageService.uploadFromPaths(projectId, imagePaths);
+        avisarFallos(await imageService.uploadFromPaths(projectId, imagePaths));
       }
       for (const pdfPath of pdfPaths) {
         await tauriDb.extractPdfPages(projectId, pdfPath);
@@ -56,9 +67,12 @@ export function useFileDrop(): FileDropState {
       setIsUploading(false);
       setFileCount(0);
     }
-  }, []);
+  }, [avisarFallos]);
 
   useEffect(() => {
+    // `cancelled` evita filtrar el listener si el efecto se limpia antes de que
+    // la promesa resuelva (StrictMode): sin él cada drop se procesaba dos veces.
+    let cancelled = false;
     let unlisten: (() => void) | null = null;
 
     getCurrentWebview().onDragDropEvent((event) => {
@@ -80,10 +94,12 @@ export function useFileDrop(): FileDropState {
         setFileCount(0);
       }
     }).then((fn) => {
-      unlisten = fn;
+      if (cancelled) fn();
+      else unlisten = fn;
     });
 
     return () => {
+      cancelled = true;
       unlisten?.();
     };
   }, [handleDrop]);

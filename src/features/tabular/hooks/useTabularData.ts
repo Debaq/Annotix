@@ -27,6 +27,9 @@ export interface TabularPreview {
   totalRows: number;
 }
 
+/** Pide todas las filas (el editor no puede trabajar sobre una vista previa). */
+export const ALL_ROWS = 2_000_000_000;
+
 export function useTabularData(projectId: string | null) {
   const [dataEntries, setDataEntries] = useState<TabularDataEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -108,7 +111,9 @@ export function useTabularData(projectId: string | null) {
         rows,
       });
       await refresh();
-      await loadPreview(dataId);
+      // Tras guardar se recarga la tabla ENTERA: recargar solo la vista previa
+      // dejaba el editor con 100 filas y el siguiente guardado truncaba el CSV.
+      await loadPreview(dataId, ALL_ROWS);
     } catch (err) {
       console.error('Error updating tabular rows:', err);
       throw err;

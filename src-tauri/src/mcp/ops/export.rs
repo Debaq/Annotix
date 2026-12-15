@@ -48,17 +48,49 @@ pub fn export(state: &AppState, a: &Value) -> Result<Value, String> {
 
     let dir = state.project_dir(&id)?;
     let salida = match opt_str(a, "output") {
-        Some(p) => std::path::PathBuf::from(p),
-        None => dir.join("exports").join(format!("{}_{}_{}.zip", pf.name, formato, solo)),
+        // Ruta elegida por el agente: no puede pisar un archivo existente ni
+        // salir por `..`.
+        Some(p) => super::ruta_salida_permitida(p)?,
+        None => {
+            // El nombre del proyecto es texto libre: una barra o un `..` no
+            // pueden decidir dónde cae el archivo.
+            let nombre: String = pf
+                .name
+                .chars()
+                .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+                .collect();
+            dir.join("exports").join(format!("{}_{}_{}.zip", nombre, formato, solo))
+        }
     };
     if let Some(p) = salida.parent() {
         std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
     }
     let images_dir = state.project_images_dir(&id)?;
-    let file = std::fs::File::create(&salida).map_err(|e| e.to_string())?;
+    // A un temporal, como la exportación de la app: un fallo no deja un ZIP a
+    // medias con el nombre del bueno ni destruye el anterior.
+    let parcial = {
+        let mut p = salida.clone().into_os_string();
+        p.push(".part");
+        std::path::PathBuf::from(p)
+    };
+    let file = std::fs::File::create(&parcial).map_err(|e| e.to_string())?;
     let r = match formato {
         "coco" => coco::export(&pf, &imagenes, &images_dir, file, |_| {}),
-        _ => yolo::export(&pf, &imagenes, &images_dir, file, false, |_| {}),
+        _ => yolo::export(
+            &pf,
+            &imagenes,
+            &images_dir,
+            file,
+            crate::export::yolo_label::YoloTask::for_project_type(&pf.project_type),
+            |_| {},
+        ),
+    };
+    let r = match r {
+        Ok(()) => std::fs::rename(&parcial, &salida).map_err(|e| e.to_string()),
+        Err(e) => {
+            let _ = std::fs::remove_file(&parcial);
+            Err(e)
+        }
     };
     state.audit(
         &id,

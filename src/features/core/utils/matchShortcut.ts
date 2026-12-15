@@ -76,3 +76,19 @@ export function matchesShortcut(e: KeyboardEvent, shortcutId: string): boolean {
   const options = normalizedOptions.split('|');
   return options.some(option => option === eventKey);
 }
+
+/** Atajos de herramienta/track cuya letra coincide con una letra de clase. */
+const ATAJOS_QUE_PISAN_CLASES = [
+  'tool-box', 'tool-obb', 'tool-mask', 'tool-polygon', 'tool-keypoints',
+  'tool-landmarks', 'tool-select', 'tool-pan', 'mask-erase-toggle', 'video-new-track',
+];
+
+/**
+ * ¿Esta letra ya es un atajo de herramienta? Los atajos de clase por letra
+ * (q, w, e, ..., p) deben cederle la tecla: con 13+ clases `e` elegía la clase
+ * en vez de alternar el borrador, y `o`/`p`/`t` pisaban OBB, polígono y «nuevo
+ * track». Los dígitos no chocan y siguen funcionando.
+ */
+export function pisaUnAtajoDeHerramienta(e: KeyboardEvent): boolean {
+  return ATAJOS_QUE_PISAN_CLASES.some(id => matchesShortcut(e, id));
+}

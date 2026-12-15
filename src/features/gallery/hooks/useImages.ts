@@ -28,6 +28,25 @@ export function applyClassFilter(images: AnnotixImage[], filter: ClassFilter | u
   });
 }
 
+/**
+ * Todas las imágenes del proyecto, sin filtros de galería y CON los fotogramas
+ * de video. Es lo que necesitan las estadísticas: con `useImages` el progreso
+ * dependía del filtro activo y excluía los fotogramas (casi todo el dataset en
+ * un proyecto de video).
+ */
+export function useAllProjectImages() {
+  const { currentProjectId } = useUIStore();
+  const { data: images } = useTauriQuery(
+    async () => {
+      if (!currentProjectId) return [];
+      return imageService.listByProject(currentProjectId);
+    },
+    [currentProjectId],
+    ['db:images-changed']
+  );
+  return { images: images ?? [] };
+}
+
 export function useImages() {
   const { currentProjectId, galleryFilter, projectFilters } = useUIStore();
   const classFilter = currentProjectId ? projectFilters[currentProjectId]?.classFilter : undefined;
@@ -43,9 +62,11 @@ export function useImages() {
 
       // Apply filters
       if (galleryFilter === 'annotated') {
-        data = data.filter((img) => img.annotations.length > 0);
+        // Un negativo confirmado (isBackground) cuenta como anotado aunque no
+        // tenga cajas: set_image_background lo deja en estado «annotated».
+        data = data.filter((img) => img.annotations.length > 0 || img.isBackground);
       } else if (galleryFilter === 'unannotated') {
-        data = data.filter((img) => img.annotations.length === 0);
+        data = data.filter((img) => img.annotations.length === 0 && !img.isBackground);
       }
 
       data = applyClassFilter(data, classFilter);

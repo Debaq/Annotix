@@ -9,7 +9,6 @@ pub mod contract_commands;
 pub mod crypto_commands;
 pub mod csv_commands;
 pub mod export_commands;
-pub mod fs_commands;
 pub mod image_commands;
 pub mod image_processing_commands;
 pub mod import_commands;

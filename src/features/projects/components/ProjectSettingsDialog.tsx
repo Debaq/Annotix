@@ -109,8 +109,7 @@ export function ProjectSettingsDialog({ project, trigger }: ProjectSettingsDialo
     setIsUpdating(true);
     try {
       await updateProject(project.id!, { name: name.trim() });
-      await saveClasses(project.id!, classes);
-      setOpen(false);
+      if (await saveClasses(project.id!, classes)) setOpen(false);
     } catch (error) {
       console.error('Failed to update project:', error);
     } finally {

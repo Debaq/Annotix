@@ -226,6 +226,23 @@ pub fn get_yolo_models(project_type: String) -> Result<Vec<YoloModelInfo>, Strin
     Ok(filtered)
 }
 
+/// Deja el trabajo en `failed` con el motivo.
+///
+/// El trabajo se crea en `pending` antes de preparar nada. Si la preparación
+/// fallaba (dataset vacío, entorno sin instalar, credenciales de nube malas) el
+/// error subía al front pero el trabajo se quedaba en `pending` para siempre.
+fn marcar_fallido(state: &AppState, project_id: &str, job_id: &str, error: &str) {
+    let _ = state.with_project_mut(project_id, |pf| {
+        if let Some(job) = pf.training_jobs.iter_mut().find(|j| j.id == job_id) {
+            if job.status == "pending" {
+                job.status = "failed".to_string();
+                job.logs.push(format!("Error al iniciar: {}", error));
+                job.updated_at = js_timestamp();
+            }
+        }
+    });
+}
+
 #[tauri::command]
 pub async fn start_training(
     state: State<'_, AppState>,
@@ -268,7 +285,9 @@ pub async fn start_training(
     })?;
 
     // Iniciar entrenamiento en background
-    manager.start_training(&state, &app, &project_id, &job_id, config)?;
+    manager
+        .start_training(&state, &app, &project_id, &job_id, config)
+        .inspect_err(|e| marcar_fallido(&state, &project_id, &job_id, e))?;
 
     Ok(job_id)
 }
@@ -279,11 +298,25 @@ pub async fn cancel_training(
     p2p: State<'_, P2pState>,
     app: AppHandle,
     manager: State<'_, TrainingProcessManager>,
+    cloud_manager: State<'_, CloudTrainingManager>,
     project_id: String,
     job_id: String,
 ) -> Result<(), String> {
     p2p.check_permission(&project_id, P2pPermission::Manage)
         .await?;
+    // Un trabajo en la nube no tiene proceso local que matar: hay que pedirle al
+    // proveedor que lo pare. Antes esto fallaba con "no se encontró proceso" y el
+    // trabajo seguía corriendo —y facturando— sin que nada lo detuviera.
+    if cloud_manager.is_cloud_job(&job_id) {
+        cloud_manager.cancel_cloud_training(&job_id)?;
+        // El estado "cancelled" lo escribe el hilo del trabajo cuando el
+        // proveedor confirma; aquí solo se avisa a la interfaz.
+        let _ = app.emit("training:log", serde_json::json!({
+            "jobId": job_id,
+            "message": "Cancelación solicitada al proveedor de nube",
+        }));
+        return Ok(());
+    }
     manager.cancel_training(&job_id)?;
 
     state.with_project_mut(&project_id, |pf| {
@@ -786,10 +819,14 @@ pub async fn start_training_v2(
     manager: State<'_, TrainingProcessManager>,
     cloud_manager: State<'_, CloudTrainingManager>,
     project_id: String,
-    request: TrainingRequest,
+    mut request: TrainingRequest,
 ) -> Result<String, String> {
     p2p.check_permission(&project_id, P2pPermission::Manage)
         .await?;
+    // La tarea la decide el tipo de proyecto; la que manda el cliente se ignora.
+    request.task = state.with_project(&project_id, |pf| {
+        crate::training::backends::resolve_task(&pf.project_type, &request.backend)
+    })?;
     // For download-package mode, delegate to package generation
     if request.execution_mode == ExecutionMode::DownloadPackage {
         return Err("Usa generate_training_package para modo descarga".to_string());
@@ -846,47 +883,51 @@ pub async fn start_training_v2(
             pf.updated = now;
         })?;
 
-        // Prepare dataset (reuse existing package logic to create a zip)
-        let images_dir = state.project_images_dir(&project_id)?;
-        let temp_dir = tempfile::tempdir().map_err(|e| e.to_string())?;
-        let dataset_zip = temp_dir.path().join("dataset.zip");
-        let dataset_zip_str = dataset_zip.to_string_lossy().to_string();
+        let preparar = || -> Result<(), String> {
+            // Prepare dataset (reuse existing package logic to create a zip)
+            let images_dir = state.project_images_dir(&project_id)?;
+            let temp_dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+            let dataset_zip = temp_dir.path().join("dataset.zip");
+            let dataset_zip_str = dataset_zip.to_string_lossy().to_string();
 
-        // Mismo criterio que el runner local: solo imágenes anotadas.
-        let images = crate::training::dataset::select_trainable_images(
-            pf.images.clone(),
-            &pf.classes,
-            crate::training::dataset::task_uses_background(&request.task),
-        );
-        if images.is_empty() {
-            return Err(format!(
-                "Ninguna de las {} imágenes del proyecto tiene anotaciones. \
-                 Anota al menos una antes de entrenar.",
-                pf.images.len()
-            ));
-        }
+            // Mismo criterio que el runner local: solo imágenes anotadas.
+            let images = crate::training::dataset::select_trainable_images(
+                pf.images.clone(),
+                &pf.classes,
+                crate::training::dataset::task_uses_background(&request.task),
+            );
+            if images.is_empty() {
+                return Err(format!(
+                    "Ninguna de las {} imágenes del proyecto tiene anotaciones. \
+                     Anota al menos una antes de entrenar.",
+                    pf.images.len()
+                ));
+            }
 
-        crate::training::package::generate_training_package(
-            &images_dir,
-            &pf,
-            &images,
-            &request,
-            &dataset_zip_str,
-        )?;
+            crate::training::package::generate_training_package(
+                &images_dir,
+                &pf,
+                &images,
+                &request,
+                &dataset_zip_str,
+            )?;
 
-        // Start cloud training
-        cloud_manager.start_cloud_training(
-            &app,
-            &state,
-            crate::training::cloud::CloudJobSpec {
-                project_id: &project_id,
-                training_job_id: &job_id,
-                request: &request,
-                cloud_config,
-                dataset_path: &dataset_zip_str,
-                project_classes: &classes,
-            },
-        )?;
+            // Start cloud training
+            cloud_manager.start_cloud_training(
+                &app,
+                &state,
+                crate::training::cloud::CloudJobSpec {
+                    project_id: &project_id,
+                    training_job_id: &job_id,
+                    request: &request,
+                    cloud_config,
+                    dataset_path: &dataset_zip_str,
+                    project_classes: &classes,
+                },
+            )?;
+            Ok(())
+        };
+        preparar().inspect_err(|e| marcar_fallido(&state, &project_id, &job_id, e))?;
 
         audit_training_started(&state, &project_id, &job_id, &request);
         return Ok(job_id);
@@ -925,7 +966,9 @@ pub async fn start_training_v2(
         })?;
 
         audit_training_started(&state, &project_id, &job_id, &request);
-        manager.start_training(&state, &app, &project_id, &job_id, yolo_config)?;
+        manager
+            .start_training(&state, &app, &project_id, &job_id, yolo_config)
+            .inspect_err(|e| marcar_fallido(&state, &project_id, &job_id, e))?;
         return Ok(job_id);
     }
 
@@ -960,7 +1003,9 @@ pub async fn start_training_v2(
     })?;
 
     audit_training_started(&state, &project_id, &job_id, &request);
-    manager.start_training_v2(&state, &app, &project_id, &job_id, request)?;
+    manager
+        .start_training_v2(&state, &app, &project_id, &job_id, request)
+        .inspect_err(|e| marcar_fallido(&state, &project_id, &job_id, e))?;
     Ok(job_id)
 }
 
@@ -968,10 +1013,13 @@ pub async fn start_training_v2(
 pub fn generate_training_package(
     state: State<'_, AppState>,
     project_id: String,
-    request: TrainingRequest,
+    mut request: TrainingRequest,
     output_path: String,
 ) -> Result<String, String> {
     let mut pf = state.read_project_file(&project_id)?;
+    // La tarea la decide el tipo de proyecto; la que manda el cliente se ignora.
+    request.task =
+        crate::training::backends::resolve_task(&pf.project_type, &request.backend);
     let images_dir = state.project_images_dir(&project_id)?;
 
     crate::training::dataset::restrict_to_classes(&mut pf, request.class_ids.as_deref())?;
@@ -1001,101 +1049,9 @@ pub fn generate_training_package(
 
 /// Convert TrainingRequest to legacy TrainingConfig for YOLO backward compat
 fn convert_request_to_yolo_config(req: &TrainingRequest) -> TrainingConfig {
-    let bp = &req.backend_params;
-
-    TrainingConfig {
-        yolo_version: req.model_id.clone(),
-        task: req.task.clone(),
-        model_size: bp
-            .get("modelSize")
-            .and_then(|v| v.as_str())
-            .unwrap_or("n")
-            .to_string(),
-        epochs: req.epochs,
-        batch_size: req.batch_size,
-        imgsz: req.image_size,
-        device: req.device.clone(),
-        optimizer: bp
-            .get("optimizer")
-            .and_then(|v| v.as_str())
-            .unwrap_or("auto")
-            .to_string(),
-        lr0: req.lr,
-        lrf: bp.get("lrf").and_then(|v| v.as_f64()).unwrap_or(0.01),
-        patience: req.patience,
-        val_split: req.val_split,
-        test_split: req.test_split,
-        workers: req.workers,
-        augmentation: serde_json::from_value(bp.get("augmentation").cloned().unwrap_or_default())
-            .unwrap_or(crate::training::AugmentationConfig {
-                mosaic: 1.0,
-                mixup: 0.0,
-                hsv_h: 0.015,
-                hsv_s: 0.7,
-                hsv_v: 0.4,
-                flipud: 0.0,
-                fliplr: 0.5,
-                degrees: 0.0,
-                scale: 0.5,
-                shear: 0.0,
-                perspective: 0.0,
-                copy_paste: 0.0,
-                erasing: 0.4,
-                translate: 0.1,
-            }),
-        export_formats: req.export_formats.clone(),
-        resume: req.resume,
-        cos_lr: bp.get("cos_lr").and_then(|v| v.as_bool()).unwrap_or(false),
-        warmup_epochs: bp
-            .get("warmup_epochs")
-            .and_then(|v| v.as_f64())
-            .unwrap_or(3.0),
-        warmup_momentum: bp
-            .get("warmup_momentum")
-            .and_then(|v| v.as_f64())
-            .unwrap_or(0.8),
-        warmup_bias_lr: bp
-            .get("warmup_bias_lr")
-            .and_then(|v| v.as_f64())
-            .unwrap_or(0.1),
-        momentum: bp.get("momentum").and_then(|v| v.as_f64()).unwrap_or(0.937),
-        weight_decay: bp
-            .get("weight_decay")
-            .and_then(|v| v.as_f64())
-            .unwrap_or(0.0005),
-        nbs: bp.get("nbs").and_then(|v| v.as_u64()).unwrap_or(64) as u32,
-        box_weight: bp.get("box").and_then(|v| v.as_f64()).unwrap_or(7.5),
-        cls: bp.get("cls").and_then(|v| v.as_f64()).unwrap_or(0.5),
-        dfl: bp.get("dfl").and_then(|v| v.as_f64()).unwrap_or(1.5),
-        close_mosaic: bp
-            .get("close_mosaic")
-            .and_then(|v| v.as_u64())
-            .unwrap_or(10) as u32,
-        max_det: bp.get("max_det").and_then(|v| v.as_u64()).unwrap_or(300) as u32,
-        multi_scale: bp
-            .get("multi_scale")
-            .and_then(|v| v.as_f64())
-            .unwrap_or(0.0),
-        rect: bp.get("rect").and_then(|v| v.as_bool()).unwrap_or(false),
-        cache: serde_json::from_value(
-            bp.get("cache")
-                .cloned()
-                .unwrap_or(serde_json::Value::Bool(false)),
-        )
-        .unwrap_or(crate::training::CacheOption::Bool(false)),
-        amp: req.amp,
-        single_cls: bp
-            .get("single_cls")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(false),
-        pretrained: bp
-            .get("pretrained")
-            .and_then(|v| v.as_bool())
-            .unwrap_or(true),
-        freeze: bp.get("freeze").and_then(|v| v.as_u64()).map(|v| v as u32),
-        base_model_path: req.base_model_path.clone(),
-        class_ids: req.class_ids.clone(),
-    }
+    // Un solo traductor para local, nube y paquete (antes había dos, y el de
+    // nube ignoraba los hiperparámetros de la interfaz).
+    crate::training::scripts::yolo_config_from_request(req)
 }
 
 // ─── Cloud Provider Config Commands ──────────────────────────────────────────

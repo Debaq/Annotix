@@ -4,6 +4,7 @@
 //! sales, parámetros del derivador y la clave envuelta, y ninguna de esas cosas
 //! es un secreto. Lo que no está ahí es la clave.
 
+use unicode_normalization::UnicodeNormalization;
 use std::path::Path;
 
 use argon2::{Algorithm, Argon2, Params, Version};
@@ -30,6 +31,11 @@ const MEMORIA_KIB: u32 = 64 * 1024;
 const PASADAS: u32 = 3;
 const PARALELISMO: u32 = 1;
 
+/// Topes al leer parámetros de un `vault.json`: holgados respecto a los de hoy
+/// (64 MiB, 3 pasadas, 1 hilo) pero sin dejar que un archivo pida gigas.
+const MAX_MEMORIA_KIB: u32 = 1024 * 1024;
+const MAX_PASADAS: u32 = 16;
+const MAX_PARALELISMO: u32 = 16;
 const SAL_LEN: usize = 16;
 const NONCE_LEN: usize = 24;
 pub const CLAVE_LEN: usize = 32;
@@ -209,6 +215,16 @@ impl Vault {
         Err("La frase de paso no abre este proyecto".into())
     }
 
+    /// Comprueba que `frase` abre alguna ranura **distinta** de `excepto`. Sirve
+    /// para quitar una frase ajena: no basta con tener la UI delante, hay que
+    /// conocer otra frase del proyecto.
+    pub fn frase_de_otra_ranura(&self, frase: &str, excepto: &str) -> bool {
+        self.slots
+            .iter()
+            .filter(|r| r.id != excepto)
+            .any(|r| self.desenvolver(r, frase).is_ok())
+    }
+
     pub fn anadir_ranura(
         &mut self,
         clave: &ClaveProyecto,
@@ -220,7 +236,10 @@ impl Vault {
         }
         let mut sal = [0u8; SAL_LEN];
         rand::thread_rng().fill_bytes(&mut sal);
-        let envoltura = self.derivar(frase, &sal)?;
+        // Las ranuras nuevas se derivan de la frase en NFC: la misma frase
+        // escrita con otra composición Unicode (macOS/teclados) abre igual.
+        let nfc: String = frase.nfc().collect();
+        let envoltura = self.derivar(&nfc, &sal)?;
         let cifrador = XChaCha20Poly1305::new(envoltura.as_ref().into());
 
         let mut nonce = [0u8; NONCE_LEN];
@@ -302,17 +321,29 @@ impl Vault {
         if payload.len() <= NONCE_LEN {
             return Err("Ranura ilegible".into());
         }
-        let envoltura = self.derivar(frase, &sal)?;
-        let cifrador = XChaCha20Poly1305::new(envoltura.as_ref().into());
-        let abierta = cifrador
-            .decrypt(
+        // Primero en NFC (ranuras nuevas) y, si no abre, tal cual se tecleó
+        // (ranuras anteriores a la normalización): migración sin romper nada.
+        let nfc: String = frase.nfc().collect();
+        let mut candidatas = vec![nfc.as_str()];
+        if nfc != frase {
+            candidatas.push(frase);
+        }
+        let mut abierta = None;
+        for c in candidatas {
+            let envoltura = self.derivar(c, &sal)?;
+            let cifrador = XChaCha20Poly1305::new(envoltura.as_ref().into());
+            if let Ok(v) = cifrador.decrypt(
                 XNonce::from_slice(&payload[..NONCE_LEN]),
                 Payload {
                     msg: &payload[NONCE_LEN..],
                     aad: self.aad().as_bytes(),
                 },
-            )
-            .map_err(|_| "La frase de paso no abre este proyecto".to_string())?;
+            ) {
+                abierta = Some(v);
+                break;
+            }
+        }
+        let abierta = abierta.ok_or_else(|| "La frase de paso no abre este proyecto".to_string())?;
         if abierta.len() != CLAVE_LEN {
             return Err("Ranura ilegible".into());
         }
@@ -322,6 +353,12 @@ impl Vault {
     }
 
     fn derivar(&self, frase: &str, sal: &[u8]) -> Result<Zeroizing<[u8; CLAVE_LEN]>, String> {
+        // Un `vault.json` ajeno o manipulado no puede pedir memoria sin límite:
+        // se acotan los parámetros antes de que Argon2 reserve nada.
+        let k = &self.kdf_params;
+        if k.m < 8 || k.m > MAX_MEMORIA_KIB || k.t == 0 || k.t > MAX_PASADAS || k.p == 0 || k.p > MAX_PARALELISMO {
+            return Err("Los parámetros de derivación del vault están fuera de rango".into());
+        }
         let params = Params::new(
             self.kdf_params.m,
             self.kdf_params.t,
@@ -367,8 +404,23 @@ impl Vault {
         let tmp = dir.join(format!("{FILE_NAME}.tmp"));
         let texto = serde_json::to_string_pretty(self)
             .map_err(|e| format!("Error serializando {FILE_NAME}: {e}"))?;
-        std::fs::write(&tmp, texto).map_err(|e| format!("Error escribiendo {FILE_NAME}: {e}"))?;
-        std::fs::rename(&tmp, &ruta).map_err(|e| format!("Error guardando {FILE_NAME}: {e}"))
+        // `sync_all` antes del rename: sin él, un corte de luz puede dejar el
+        // renombrado hecho y el contenido vacío, y sin cabecera no hay proyecto.
+        {
+            use std::io::Write;
+            let mut f = std::fs::File::create(&tmp)
+                .map_err(|e| format!("Error escribiendo {FILE_NAME}: {e}"))?;
+            f.write_all(texto.as_bytes())
+                .and_then(|_| f.sync_all())
+                .map_err(|e| format!("Error escribiendo {FILE_NAME}: {e}"))?;
+        }
+        std::fs::rename(&tmp, &ruta).map_err(|e| format!("Error guardando {FILE_NAME}: {e}"))?;
+        // Fsync del directorio para que el renombrado sea duradero (en Windows
+        // no se puede abrir un directorio así: se ignora el fallo).
+        if let Ok(d) = std::fs::File::open(dir) {
+            let _ = d.sync_all();
+        }
+        Ok(())
     }
 }
 

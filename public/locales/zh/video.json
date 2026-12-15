@@ -61,5 +61,6 @@
   "emptyFrameNo": "还没标注",
   "markedBackground": "背景",
   "unmarkBackground": "取消",
-  "bakeOpenTracks_other": "{{count}} 条轨迹未标记结束"
+  "bakeOpenTracks_other": "{{count}} 条轨迹未标记结束",
+  "confirmDeleteTrack": "将删除该轨迹及其 {{count}} 个关键帧和已合并的框。此操作无法撤销。"
 }

@@ -127,6 +127,7 @@ pub async fn generate_tts_with_llm(
                 .base_url
                 .as_deref()
                 .unwrap_or("https://api.openai.com/v1");
+            super::config_commands::base_url_llm_valida(base)?;
             let url = format!("{}/chat/completions", base);
             let body = serde_json::json!({
                 "model": "gpt-4o-mini",

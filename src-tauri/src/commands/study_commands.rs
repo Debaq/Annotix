@@ -103,7 +103,43 @@ pub fn study_log_emit(event: String, payload: Option<Value>) -> Result<(), Strin
 /// Verifica la cadena de hash y la monotonía de un archivo de registro.
 #[tauri::command]
 pub fn study_log_verify(path: String) -> Result<verify::VerifyReport, String> {
-    verify::verify_file(&PathBuf::from(path))
+    let ruta = ruta_de_registro(&PathBuf::from(&path), log::logs_dir().as_deref())?;
+    verify::verify_file(&ruta)
+}
+
+/// `verify` abría cualquier archivo (y el error nombraba la ruta): se limita a
+/// los `.jsonl` que viven dentro de la carpeta de registros del estudio.
+pub(crate) fn ruta_de_registro(
+    pedida: &std::path::Path,
+    logs: Option<&std::path::Path>,
+) -> Result<PathBuf, String> {
+    let logs = logs.ok_or("Registro de estudio sin inicializar")?;
+    let logs = std::fs::canonicalize(logs).map_err(|_| "Registro de estudio no disponible".to_string())?;
+    let real = std::fs::canonicalize(pedida).map_err(|_| "Archivo de registro no válido".to_string())?;
+    if real.starts_with(&logs) && real.extension().and_then(|e| e.to_str()) == Some("jsonl") {
+        Ok(real)
+    } else {
+        Err("Solo se pueden verificar registros del estudio".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verify_solo_abre_registros_de_la_carpeta_de_logs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let logs = tmp.path().join("logs");
+        std::fs::create_dir_all(&logs).unwrap();
+        std::fs::write(logs.join("a.jsonl"), "").unwrap();
+        std::fs::write(tmp.path().join("fuera.jsonl"), "").unwrap();
+        std::fs::write(logs.join("a.txt"), "").unwrap();
+        assert!(ruta_de_registro(&logs.join("a.jsonl"), Some(&logs)).is_ok());
+        assert!(ruta_de_registro(&tmp.path().join("fuera.jsonl"), Some(&logs)).is_err());
+        assert!(ruta_de_registro(&logs.join("../fuera.jsonl"), Some(&logs)).is_err());
+        assert!(ruta_de_registro(&logs.join("a.txt"), Some(&logs)).is_err());
+    }
 }
 
 /// Lista los archivos `.jsonl` de una sesión.

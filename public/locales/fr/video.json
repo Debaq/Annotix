@@ -61,5 +61,6 @@
   "emptyFrameYes": "C'est du fond",
   "emptyFrameNo": "Reste à annoter",
   "markedBackground": "Fond",
-  "unmarkBackground": "retirer"
+  "unmarkBackground": "retirer",
+  "confirmDeleteTrack": "Le track sera supprimé avec ses {{count}} keyframes et ses boîtes consolidées. Cette action est irréversible."
 }

@@ -51,11 +51,17 @@ export function SoundEventDetectionAnnotator({
 
   // Load from audio entry
   const loadedAudioIdRef = useRef<string | null>(null);
+  // Lo último que hay en disco: el autoguardado solo corre si la lista difiere
+  // (así se guarda también la lista vacía tras borrar el último evento, sin
+  // guardar en cada carga).
+  const lastSavedRef = useRef<string>('[]');
   useEffect(() => {
     const id = audio.id ?? null;
     if (loadedAudioIdRef.current === id) return;
     loadedAudioIdRef.current = id;
-    setEvents(audio.events?.length ? [...audio.events] : []);
+    const cargados = audio.events?.length ? [...audio.events] : [];
+    lastSavedRef.current = JSON.stringify(cargados);
+    setEvents(cargados);
   }, [audio]);
 
   // Revalidar la clase seleccionada si desaparece de la lista
@@ -91,6 +97,7 @@ export function SoundEventDetectionAnnotator({
     setSaving(true);
     try {
       await audioService.saveAnnotation(projectId, audio.id, { events });
+      lastSavedRef.current = JSON.stringify(events);
       onSaved();
     } catch (err) {
       console.error('Failed to save:', err);
@@ -104,7 +111,7 @@ export function SoundEventDetectionAnnotator({
   handleSaveRef.current = handleSave;
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
-    if (!audio.id || events.length === 0) return;
+    if (!audio.id || JSON.stringify(events) === lastSavedRef.current) return;
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     autoSaveTimerRef.current = setTimeout(() => {
       handleSaveRef.current();

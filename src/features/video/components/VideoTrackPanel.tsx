@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { confirm } from '@/lib/dialogs';
 import { useUIStore } from '../../core/store/uiStore';
 import type { TrackingResult } from '@/lib/tauriDb';
 import {
@@ -369,7 +370,20 @@ export function VideoTrackPanel({
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
                         className="text-red-600 focus:text-red-600"
-                        onClick={() => track.id && onDeleteTrack(track.id)}
+                        onClick={async () => {
+                          if (!track.id) return;
+                          // Borrar el track destruye todos sus keyframes sin
+                          // deshacer: se pide confirmación con su número.
+                          const ok = await confirm(
+                            t(
+                              'video.confirmDeleteTrack',
+                              'Se eliminará el track con sus {{count}} keyframes y sus cajas consolidadas. No se puede deshacer.',
+                              { count: track.keyframes.length }
+                            ),
+                            { kind: 'warning' }
+                          );
+                          if (ok) await onDeleteTrack(track.id);
+                        }}
                       >
                         <i className="fas fa-trash mr-2 w-3"></i>
                         {t('video.deleteTrack')}

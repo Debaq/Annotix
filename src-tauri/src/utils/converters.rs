@@ -1,4 +1,5 @@
 /// Normalize bounding box coordinates to 0-1 range
+#[allow(dead_code)]
 pub fn normalize_coordinates(
     x: f64,
     y: f64,
@@ -40,6 +41,20 @@ pub fn obb_to_aabbox(cx: f64, cy: f64, w: f64, h: f64, rotation_deg: f64) -> (f6
     }
 
     (min_x, min_y, max_x, max_y)
+}
+
+/// Las cuatro esquinas de un OBB (centro + rotación en grados), en orden.
+pub fn obb_corners(cx: f64, cy: f64, w: f64, h: f64, rotation_deg: f64) -> [(f64, f64); 4] {
+    let (half_w, half_h) = (w / 2.0, h / 2.0);
+    let rad = rotation_deg.to_radians();
+    let (cos, sin) = (rad.cos(), rad.sin());
+    [
+        (-half_w, -half_h),
+        (half_w, -half_h),
+        (half_w, half_h),
+        (-half_w, half_h),
+    ]
+    .map(|(dx, dy)| (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos))
 }
 
 /// Escape special XML characters

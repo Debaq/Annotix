@@ -25,6 +25,22 @@ pub(crate) fn project_type_to_task(project_type: &str) -> &str {
     }
 }
 
+/// Tarea con la que se entrena un proyecto en un backend.
+///
+/// La decide el tipo de proyecto, no el cliente. El front tenía su propia copia
+/// del mapa y mandaba `detect` para once tipos (multietiqueta, landmarks, todas
+/// las series temporales): se entrenaba y se medía otra tarea sin ningún aviso.
+///
+/// La única excepción es ultralytics, que llama `segment` a la segmentación de
+/// instancias.
+pub fn resolve_task(project_type: &str, backend: &TrainingBackend) -> String {
+    let task = project_type_to_task(project_type);
+    if task == "instance_segment" && matches!(backend, TrainingBackend::Yolo) {
+        return "segment".to_string();
+    }
+    task.to_string()
+}
+
 /// Id público de un backend, el mismo que viaja al frontend y a los comandos.
 pub fn backend_id(backend: &TrainingBackend) -> &'static str {
     match backend {

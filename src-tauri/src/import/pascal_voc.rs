@@ -62,7 +62,12 @@ pub fn import_data(archive: &mut ZipArchive<std::fs::File>) -> Result<ImportData
         .collect();
     classes.sort_by_key(|c| c.id);
 
-    Ok(ImportData { classes, images })
+    Ok(ImportData {
+        classes,
+        images,
+        warnings: Vec::new(),
+        project_type: None,
+    })
 }
 
 fn parse_voc_xml(

@@ -67,6 +67,7 @@ pub const A_ELIMINAR: &[(u16, u16, &str)] = &[
     (0x0032, 0x1060, "RequestedProcedureDescription"),
     (0x0040, 0x0254, "PerformedProcedureStepDescription"),
     (0x0040, 0x1400, "RequestedProcedureComments"),
+    (0x0018, 0x1030, "ProtocolName"),
 ];
 
 /// Etiquetas que se **conservan**: describen cómo se adquirió la imagen, no a
@@ -82,7 +83,6 @@ pub const A_CONSERVAR: &[(u16, u16, &str)] = &[
     (0x0018, 0x0080, "RepetitionTime"),
     (0x0018, 0x0081, "EchoTime"),
     (0x0018, 0x0087, "MagneticFieldStrength"),
-    (0x0018, 0x1030, "ProtocolName"),
     (0x0018, 0x1151, "XRayTubeCurrent"),
     (0x0018, 0x5100, "PatientPosition"),
     (0x0028, 0x0030, "PixelSpacing"),
@@ -153,6 +153,10 @@ pub fn avisos_estandar() -> Vec<String> {
             .to_string(),
         "Las etiquetas privadas del fabricante se descartan en bloque. Es lo seguro, \
          pero puede llevarse metadatos de adquisición útiles."
+            .to_string(),
+        "El nombre original del archivo no se guarda: los exports de hospital \
+         suelen llevar apellido o número de historia. Cada imagen recibe un nombre \
+         neutro."
             .to_string(),
         "Esto no es una implementación certificada del perfil PS3.15. Antes de \
          confiarle un corpus clínico, verifica el resultado con una herramienta \

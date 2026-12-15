@@ -44,8 +44,10 @@ export function KeypointsRenderer({
     setOverride(null);
   }, [data.points, isSelected]);
 
-  const preset = skeletonPresets[data.skeletonType];
-  if (!preset) return null;
+  // Un esqueleto que no está entre los presets (importado, o de un modelo con
+  // otro número de puntos) se dibuja igual, solo que sin conexiones. Antes la
+  // anotación entera quedaba invisible.
+  const preset = skeletonPresets[data.skeletonType] ?? { connections: [] as [number, number][] };
 
   const pts = override ?? data.points;
   const mapping = { scale, imageOffset, bounds };

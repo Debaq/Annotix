@@ -8,6 +8,7 @@ import * as tauriDb from '@/lib/tauriDb';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
+import { useUploadFailureToast } from '@/hooks/useUploadFailureToast';
 
 interface UploadProgress {
   projectId: string;
@@ -23,6 +24,7 @@ interface ImageUploaderProps {
 export function ImageUploader({ trigger }: ImageUploaderProps) {
   const { t } = useTranslation();
   const { currentProjectId } = useUIStore();
+  const avisarFallos = useUploadFailureToast();
   const [isUploading, setIsUploading] = useState(false);
   const [pdfProgress, setPdfProgress] = useState<tauriDb.PdfExtractionProgress | null>(null);
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
@@ -71,7 +73,7 @@ export function ImageUploader({ trigger }: ImageUploaderProps) {
     try {
       // Subir imágenes normales
       if (imageFiles.length > 0) {
-        await imageService.uploadFromPaths(currentProjectId, imageFiles);
+        avisarFallos(await imageService.uploadFromPaths(currentProjectId, imageFiles));
       }
 
       // Extraer páginas de cada PDF

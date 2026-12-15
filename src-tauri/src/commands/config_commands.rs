@@ -148,3 +148,34 @@ pub fn save_network_config(
     config.save(&state.data_dir)?;
     Ok(())
 }
+
+/// La clave de API de un LLM viaja a `base_url`: con `http://` iría en claro.
+/// Se exige HTTPS salvo bucle local.
+pub(crate) fn base_url_llm_valida(url: &str) -> Result<(), String> {
+    let u = url.trim();
+    if u.starts_with("https://") {
+        return Ok(());
+    }
+    if let Some(resto) = u.strip_prefix("http://") {
+        let host = resto.split(['/', ':', '?', '#']).next().unwrap_or("");
+        if host == "localhost" || host == "127.0.0.1" || host == "[::1]" {
+            return Ok(());
+        }
+    }
+    Err("La URL base del LLM debe ser https:// (http:// solo para localhost o 127.0.0.1)".into())
+}
+
+#[cfg(test)]
+mod seguridad_tests {
+    use super::base_url_llm_valida;
+
+    #[test]
+    fn la_clave_de_llm_no_viaja_por_http_remoto() {
+        assert!(base_url_llm_valida("https://api.openai.com/v1").is_ok());
+        assert!(base_url_llm_valida("http://localhost:11434/v1").is_ok());
+        assert!(base_url_llm_valida("http://127.0.0.1/v1").is_ok());
+        assert!(base_url_llm_valida("http://evil.com/v1").is_err());
+        assert!(base_url_llm_valida("http://localhost.evil.com/v1").is_err());
+        assert!(base_url_llm_valida("ftp://x").is_err());
+    }
+}

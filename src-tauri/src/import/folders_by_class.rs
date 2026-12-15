@@ -85,5 +85,10 @@ pub fn import_data(archive: &mut ZipArchive<std::fs::File>) -> Result<ImportData
         }
     }
 
-    Ok(ImportData { classes, images })
+    Ok(ImportData {
+        classes,
+        images,
+        warnings: Vec::new(),
+        project_type: None,
+    })
 }

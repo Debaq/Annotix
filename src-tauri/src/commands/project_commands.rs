@@ -89,6 +89,15 @@ pub async fn update_project(
     Ok(())
 }
 
+/// Cuánto hay etiquetado con cada clase, para avisar antes de borrarla.
+#[tauri::command]
+pub fn get_class_usage(
+    state: State<'_, AppState>,
+    project_id: String,
+) -> Result<std::collections::HashMap<i64, crate::store::projects::ClassUsage>, String> {
+    state.class_usage(&project_id)
+}
+
 #[tauri::command]
 pub async fn save_classes(
     state: State<'_, AppState>,

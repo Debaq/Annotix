@@ -18,6 +18,9 @@ import { TtsRecordingMode } from './features/audio/components/TtsRecordingMode';
 import { SettingsPage } from './features/settings/components/SettingsPage';
 import { SetupScreen } from './features/setup/SetupScreen';
 import { useUIStore } from './features/core/store/uiStore';
+import { projectService } from './features/projects/services/projectService';
+import { useRedirectIfMissing } from './features/core/hooks/useRedirectIfMissing';
+import { useValidActiveClass } from './features/core/hooks/useValidActiveClass';
 import { useKeyboardShortcuts } from './features/core/hooks/useKeyboardShortcuts';
 import { useUpdateCheck } from './features/core/hooks/useUpdateCheck';
 import { useCurrentProject } from './features/projects/hooks/useCurrentProject';
@@ -152,12 +155,15 @@ const ProjectView = () => {
     }
   }, [projectId, setCurrentProjectId, setCurrentImageId, setCurrentTimeSeriesId]);
 
-  // Initialize active class
-  useEffect(() => {
-    if (project && project.classes.length > 0) {
-      useUIStore.getState().setActiveClassId(project.classes[0].id);
-    }
-  }, [project]);
+  // Clase activa válida (no se reinicia en cada recarga del proyecto)
+  useValidActiveClass(project?.classes);
+
+  // Proyecto inexistente (borrado, enlace viejo): volver a la lista.
+  useRedirectIfMissing(
+    async () => !projectId || (await projectService.get(projectId)) !== undefined,
+    [projectId],
+    ['db:projects-changed']
+  );
 
   if (!project) {
     return (
@@ -341,6 +347,14 @@ const ImageView = () => {
     if (projectId) setCurrentProjectId(projectId);
     if (imageId) setCurrentImageId(imageId);
   }, [projectId, imageId, setCurrentProjectId, setCurrentImageId]);
+
+  useValidActiveClass(project?.classes);
+
+  useRedirectIfMissing(
+    async () => !projectId || (await projectService.get(projectId)) !== undefined,
+    [projectId],
+    ['db:projects-changed']
+  );
 
   if (!project) return null;
 

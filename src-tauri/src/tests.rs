@@ -363,7 +363,14 @@ fn yolo_detection_roundtrip_preserves_bboxes() {
     let (pf, imgs_dir) = build_detection_fixture();
 
     let (zip_path, _out) = export_and_reopen(imgs_dir.path(), |file| {
-        export::yolo::export(&pf, &pf.images, imgs_dir.path(), file, false, |_| {})
+        export::yolo::export(
+        &pf,
+        &pf.images,
+        imgs_dir.path(),
+        file,
+        export::yolo_label::YoloTask::Detect,
+        |_| {},
+    )
             .expect("export");
     });
 
@@ -400,7 +407,14 @@ fn yolo_detection_label_format_is_cx_cy_w_h_normalized() {
     let out = tempfile::tempdir().unwrap();
     let zip_path = out.path().join("o.zip");
     let file = std::fs::File::create(&zip_path).unwrap();
-    export::yolo::export(&pf, &pf.images, imgs_dir.path(), file, false, |_| {}).unwrap();
+    export::yolo::export(
+        &pf,
+        &pf.images,
+        imgs_dir.path(),
+        file,
+        export::yolo_label::YoloTask::Detect,
+        |_| {},
+    ).unwrap();
 
     let mut archive = open_zip(&zip_path);
     let txt = import::yolo::read_zip_text(&mut archive, "labels/img1.txt").expect("read txt");
@@ -476,18 +490,23 @@ fn pascal_voc_roundtrip_preserves_bboxes() {
 // ─── Tests: export rechaza proyectos sin imágenes anotadas ──────────────────
 
 #[test]
-fn yolo_export_with_empty_images_writes_only_metadata() {
-    // Cuando no hay imágenes, sólo se escriben classes.txt y data.yaml.
+fn yolo_export_sin_nada_que_escribir_falla() {
+    // Un dataset sin ninguna etiqueta no es un dataset: antes se escribía un
+    // ZIP con solo classes.txt y data.yaml y parecía una exportación válida.
     let pf = make_project("empty", "detection", default_classes());
     let imgs_dir = tempfile::tempdir().unwrap();
     let out = tempfile::tempdir().unwrap();
     let zip_path = out.path().join("e.zip");
     let file = std::fs::File::create(&zip_path).unwrap();
-    export::yolo::export(&pf, &pf.images, imgs_dir.path(), file, false, |_| {}).expect("export");
-
-    let mut archive = open_zip(&zip_path);
-    assert!(import::yolo::read_zip_text(&mut archive, "classes.txt").is_ok());
-    assert!(import::yolo::read_zip_text(&mut archive, "data.yaml").is_ok());
+    let r = export::yolo::export(
+        &pf,
+        &pf.images,
+        imgs_dir.path(),
+        file,
+        export::yolo_label::YoloTask::Detect,
+        |_| {},
+    );
+    assert!(r.is_err());
 }
 
 // ─── Tests: import detecta formato ──────────────────────────────────────────
@@ -498,7 +517,14 @@ fn detect_format_recognizes_yolo() {
     let out = tempfile::tempdir().unwrap();
     let zip_path = out.path().join("yolo.zip");
     let file = std::fs::File::create(&zip_path).unwrap();
-    export::yolo::export(&pf, &pf.images, imgs_dir.path(), file, false, |_| {}).unwrap();
+    export::yolo::export(
+        &pf,
+        &pf.images,
+        imgs_dir.path(),
+        file,
+        export::yolo_label::YoloTask::Detect,
+        |_| {},
+    ).unwrap();
 
     let det = import::detect_format(zip_path.to_str().unwrap()).expect("detect");
     assert!(det.format.starts_with("yolo"), "got {}", det.format);
@@ -3463,6 +3489,38 @@ fn la_semilla_declarada_manda_y_es_reproducible() {
     );
 }
 
+/// Con semillas pequeñas (las que alguien escribe a mano: 1, 42, 123) el reparto
+/// tiene que barajar de verdad. La fórmula antigua daba una permutación casi fija
+/// que mandaba a validación siempre las mismas imágenes.
+#[test]
+fn las_semillas_pequenas_barajan_de_verdad() {
+    let mut pf = make_project("p", "detection", default_classes());
+    for i in 0..100 {
+        pf.images.push(image_entry(
+            &format!("i{i}.png"),
+            &format!("i{i}.png"),
+            200,
+            100,
+            vec![bbox_ann(0, 1.0, 1.0, 5.0, 5.0)],
+        ));
+    }
+
+    // Cuántas veces cae cada imagen en validación (20 %) con 50 semillas.
+    let mut veces = [0usize; 100];
+    for seed in 1..=50u64 {
+        con_politica(&mut pf, "auto", Some(seed), false);
+        let plan = dataset::split_plan(&pf, &pf.images, 0.2, 0.0);
+        assert_eq!(plan.val.len(), 20);
+        for &i in &plan.val {
+            veces[i] += 1;
+        }
+    }
+    // Lo esperado son 10 por imagen. Con un barajado estructurado hay imágenes
+    // que no caen nunca y otras que caen casi siempre.
+    let (min, max) = (*veces.iter().min().unwrap(), *veces.iter().max().unwrap());
+    assert!(min >= 2 && max <= 22, "reparto sesgado: min {min}, max {max}");
+}
+
 /// El informe transcribe la política: sin la semilla y la unidad declarada, el
 /// reparto que describe no se puede repetir.
 #[test]
@@ -3722,7 +3780,7 @@ fn la_exportacion_coco_lleva_la_procedencia() {
     ann.review = Some("accepted".into());
     ann.confidence = Some(0.87);
 
-    let salida = export::coco::convert_annotation(&ann, 1, 1, 200, 100)
+    let salida = export::coco::convert_annotation(&ann, 1, 1, 1, 200, 100)
         .expect("COCO construye la anotación");
 
     assert_eq!(salida["annotix_origin"], "model");
@@ -4362,4 +4420,22 @@ fn en_un_proyecto_sin_cifrar_los_bytes_pasan_tal_cual() {
     let ruta = tmp.path().join("images").join("a.png");
     std::fs::create_dir_all(ruta.parent().unwrap()).unwrap();
     assert_eq!(store_io::cifrar_para_ruta(&ruta, b"hola").unwrap(), b"hola");
+}
+
+/// Dos imágenes con el mismo nombre original no pueden compartir archivo ni
+/// etiqueta en el dataset.
+#[test]
+fn los_nombres_repetidos_se_desambiguan() {
+    let mut imgs = vec![
+        image_entry("IM0001.png", "u1_IM0001.png", 10, 10, vec![]),
+        image_entry("IM0001.png", "u2_IM0001.png", 10, 10, vec![]),
+        image_entry("im0001.jpg", "u3.jpg", 10, 10, vec![]),
+        image_entry("carpeta/otra.png", "u4.png", 10, 10, vec![]),
+    ];
+    crate::training::dataset::desambiguar_nombres(&mut imgs);
+    let nombres: Vec<&str> = imgs.iter().map(|i| i.name.as_str()).collect();
+    assert_eq!(
+        nombres,
+        ["IM0001.png", "IM0001_2.png", "im0001_3.jpg", "carpeta_otra.png"]
+    );
 }

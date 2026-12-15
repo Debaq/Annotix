@@ -8,6 +8,7 @@ pub mod timeseries_export;
 pub mod tix;
 pub mod unet_masks;
 pub mod yolo;
+pub mod yolo_label;
 
 use std::io::{Seek, Write};
 use std::path::Path;
@@ -288,6 +289,44 @@ pub fn add_image_to_zip<W: Write + Seek>(
     Ok(())
 }
 
+/// Formatos en los que una imagen sin anotaciones significa algo: "aquí no hay
+/// nada". En los demás (CSV, carpetas por clase, vistas previas) una imagen sin
+/// anotaciones no tiene dónde ir.
+fn formato_admite_fondos(format: &str) -> bool {
+    matches!(
+        format,
+        "yolo-detection" | "yolo-segmentation" | "coco" | "pascal-voc" | "unet-masks"
+    )
+}
+
+/// Imágenes que entran en la exportación: las anotadas —sin las anotaciones cuya
+/// clase ya no existe— y, donde el formato lo admite, las marcadas como fondo.
+///
+/// Las de fondo se omitían siempre, así que el dataset exportado no era el que
+/// entrena la app (`training::dataset::select_trainable_images` sí las incluye)
+/// y se perdían justo los negativos que el usuario marcó a propósito.
+fn seleccionar_imagenes(pf: &crate::store::project_file::ProjectFile, format: &str) -> Vec<ImageEntry> {
+    let fondos = formato_admite_fondos(format);
+    let mut images: Vec<ImageEntry> = pf
+        .images
+        .iter()
+        .cloned()
+        .filter_map(|mut img| {
+            img.annotations
+                .retain(|ann| pf.classes.iter().any(|c| c.id == ann.class_id));
+            if img.annotations.is_empty() && !(fondos && img.is_background) {
+                None
+            } else {
+                Some(img)
+            }
+        })
+        .collect();
+    // Dos imágenes con el mismo nombre abortaban el ZIP entero (entrada
+    // duplicada) o se pisaban la etiqueta.
+    crate::training::dataset::desambiguar_nombres(&mut images);
+    images
+}
+
 /// Exportar dataset completo a un archivo ZIP en output_path.
 ///
 /// `normalize_to_jpg`: cuando es `true`, las imágenes WebP del proyecto se transcodifican a JPG (q=92)
@@ -295,6 +334,39 @@ pub fn add_image_to_zip<W: Write + Seek>(
 /// folders-by-class, unet-masks) usan la extensión `.jpg`. No afecta al formato Annotix (.tix) ni a
 /// los formatos de audio.
 pub fn export_dataset(
+    state: &AppState,
+    project_id: &str,
+    format: &str,
+    output_path: &str,
+    normalize_to_jpg: bool,
+    app_handle: &tauri::AppHandle,
+) -> Result<(), String> {
+    // Se escribe a un temporal y se renombra al final. Crear el destino
+    // directamente lo truncaba antes de validar nada: un "No hay imágenes
+    // anotadas" destruía la exportación anterior, y un fallo a mitad dejaba un
+    // ZIP a medias con el nombre del bueno.
+    let tmp_path = format!("{}.part", output_path);
+    let resultado = export_dataset_a(
+        state,
+        project_id,
+        format,
+        &tmp_path,
+        normalize_to_jpg,
+        app_handle,
+    );
+    match resultado {
+        Ok(()) => std::fs::rename(&tmp_path, output_path).map_err(|e| {
+            let _ = std::fs::remove_file(&tmp_path);
+            format!("Error guardando el archivo exportado: {}", e)
+        }),
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp_path);
+            Err(e)
+        }
+    }
+}
+
+fn export_dataset_a(
     state: &AppState,
     project_id: &str,
     format: &str,
@@ -406,21 +478,9 @@ pub fn export_dataset(
         return Err("No hay imágenes en el proyecto".to_string());
     }
 
-    // Solo exportar imágenes anotadas, y filtrar anotaciones con classId inválido
-    let images: Vec<ImageEntry> = pf
-        .images
-        .iter()
-        .filter(|&img| !img.annotations.is_empty())
-        .cloned()
-        .map(|mut img| {
-            img.annotations
-                .retain(|ann| pf.classes.iter().any(|c| c.id == ann.class_id));
-            img
-        })
-        .filter(|img| !img.annotations.is_empty())
-        .collect();
+    let images = seleccionar_imagenes(&pf, format);
 
-    if images.is_empty() {
+    if images.iter().all(|img| img.annotations.is_empty()) {
         return Err("No hay imágenes anotadas para exportar".to_string());
     }
 
@@ -432,8 +492,24 @@ pub fn export_dataset(
     };
 
     match format {
-        "yolo-detection" => yolo::export(&pf, &images, &images_dir, file, false, emit_progress),
-        "yolo-segmentation" => yolo::export(&pf, &images, &images_dir, file, true, emit_progress),
+        // El formato de etiqueta lo decide el tipo de proyecto: un proyecto OBB
+        // exporta cajas rotadas y uno de keypoints exporta pose. Antes los dos
+        // salían como detección, sin rotación y sin puntos.
+        "yolo-detection" => {
+            let task = match yolo_label::YoloTask::for_project_type(&pf.project_type) {
+                yolo_label::YoloTask::Segment => yolo_label::YoloTask::Detect,
+                otro => otro,
+            };
+            yolo::export(&pf, &images, &images_dir, file, task, emit_progress)
+        }
+        "yolo-segmentation" => yolo::export(
+            &pf,
+            &images,
+            &images_dir,
+            file,
+            yolo_label::YoloTask::Segment,
+            emit_progress,
+        ),
         "coco" => coco::export(&pf, &images, &images_dir, file, emit_progress),
         "pascal-voc" => pascal_voc::export(&pf, &images, &images_dir, file, emit_progress),
         "csv-detection" => {

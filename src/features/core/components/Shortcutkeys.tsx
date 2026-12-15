@@ -1,3 +1,4 @@
+import { isTypingTarget } from '../utils/isTypingTarget';
 import React, { useState, useEffect } from 'react';
 import { ShortcutsModal } from './ShortcutsModal';
 import { useShortcut } from '@/features/core/hooks/useShortcuts';
@@ -17,7 +18,7 @@ export const ShortcutsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.key === '?' || e.key === '/') && !e.ctrlKey && !e.metaKey) {
         // Verificar que no estamos en un input
-        if (!(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) {
+        if (!isTypingTarget(e)) {
           setShowShortcutsModal(true);
         }
       }

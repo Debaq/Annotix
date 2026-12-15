@@ -1,3 +1,4 @@
+import { isTypingTarget } from './isTypingTarget';
 /**
  * ShortcutsManager - Gestiona los atajos de teclado y su visualización
  */
@@ -573,7 +574,7 @@ class ShortcutsManager {
       if (!this.enabled) return;
 
       // Prevenir si se está escribiendo en un input o textarea
-      if (this.isInputElement(e.target as HTMLElement)) {
+      if (isTypingTarget(e)) {
         return;
       }
 
@@ -621,17 +622,6 @@ class ShortcutsManager {
    */
   normalizeKey(key: string): string {
     return key.replace(/\s+/g, '').toUpperCase();
-  }
-
-  /**
-   * Verifica si el elemento es un input
-   */
-  private isInputElement(element: HTMLElement): boolean {
-    return (
-      element instanceof HTMLInputElement ||
-      element instanceof HTMLTextAreaElement ||
-      element.contentEditable === 'true'
-    );
   }
 
   /**

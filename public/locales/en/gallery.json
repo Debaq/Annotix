@@ -36,5 +36,7 @@
   "expand": "Expand gallery (G)",
   "hide": "Hide gallery",
   "show": "Show gallery (G)",
-  "toggleMode": "Compact gallery (G)"
+  "toggleMode": "Compact gallery (G)",
+  "uploadFailed": "{{failed}} images could not be uploaded ({{ok}} were added)",
+  "uploadFailedAll": "The project was created, but the initial images could not be uploaded"
 }

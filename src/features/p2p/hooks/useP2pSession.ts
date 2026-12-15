@@ -136,6 +136,11 @@ export function useP2pSession() {
 
       unlisteners.push(
         await listen<{ projectId: string; reason: string }>('p2p:host-stopped', (event) => {
+          // `resumed`: el host volvió a abrir la sesión; se levanta el bloqueo.
+          if (event.payload.reason === 'resumed') {
+            setHostStopped(event.payload.projectId, false);
+            return;
+          }
           setHostStopped(event.payload.projectId, true);
           toast({
             title: 'P2P',

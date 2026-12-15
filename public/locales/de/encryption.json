@@ -28,5 +28,6 @@
   "title": "Verschlüsselung ruhender Daten",
   "tooShort": "Zu kurz: Mindestens acht Zeichen sind nötig, und ein langer Satz ist besser als ein seltsames Passwort.",
   "unlock": "Entsperren",
-  "working": "Verschlüsselung läuft…"
+  "working": "Verschlüsselung läuft…",
+  "removeSlotPassphrase": "Passphrase eines anderen Slots (zum Entfernen erforderlich)"
 }

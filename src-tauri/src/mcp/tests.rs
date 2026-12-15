@@ -297,6 +297,8 @@ fn cada_accion_queda_en_audit_con_actor_agent_mcp() {
 
 #[test]
 fn destructivas_exigen_confirm() {
+    // El permiso fuera de banda lo da el humano con la variable de entorno.
+    std::env::set_var(super::ops::ENV_DESTRUCTIVAS, "1");
     let e = entorno(2);
     let pid = crear(&e, 2, false);
     call(&e.state, "import_images", &json!({"project":pid,"dir":e.imgs.to_str().unwrap()})).unwrap();
@@ -369,4 +371,33 @@ fn prelabels_casan_con_el_prefijo_dataset() {
     let r = call(&e.state, "import_annotations", &json!({"project":pid,"coco_json":coco.to_str().unwrap(),
         "origin":"o","model_version":"v"})).unwrap();
     assert_eq!(r["imported"], 1);
+}
+
+#[test]
+fn import_csv_rechaza_no_imagenes_y_no_deja_symlinks() {
+    let e = entorno(1);
+    let pid = crear(&e, 1, false);
+    let secreto = e.imgs.join("secreto");
+    std::fs::write(&secreto, "no soy una imagen").unwrap();
+    let falsa = e.imgs.join("falsa.png");
+    std::fs::write(&falsa, "tampoco").unwrap();
+    let csv = e.imgs.join("l.csv");
+    std::fs::write(&csv, "path\nsecreto\nfalsa.png\nimg0.png\n").unwrap();
+    let r = call(&e.state, "import_images",
+        &json!({"project":pid,"manifest_csv":csv.to_str().unwrap(),"mode":"symlink"})).unwrap();
+    assert_eq!(r["imported"], 1);
+    assert_eq!(r["errors"].as_array().unwrap().len(), 2);
+    let dir = e.state.project_images_dir(&pid).unwrap();
+    assert_eq!(std::fs::read_dir(dir).unwrap().flatten().count(), 1);
+}
+
+#[test]
+fn los_eventos_de_dominio_del_mcp_salen_con_actor_agente_desde_la_primera_llamada() {
+    let e = entorno(1);
+    let pid = crear(&e, 1, false);
+    crate::audit::set_actor(&pid, None);
+    call(&e.state, "import_images", &json!({"project":pid,"dir":e.imgs.to_str().unwrap()})).unwrap();
+    let r = call(&e.state, "audit_read", &json!({"project":pid})).unwrap();
+    let imp = r["events"].as_array().unwrap().iter().find(|x| x["event"] == "data.imported").unwrap();
+    assert_eq!(imp["actor"], "agent:mcp");
 }

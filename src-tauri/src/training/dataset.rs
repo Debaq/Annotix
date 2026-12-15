@@ -8,9 +8,9 @@ use super::contract::{keys, PreparedDataset};
 use crate::augment::plan::{AugmentationPlan, EntradaPlan, Registro};
 use super::npy;
 use super::{DatasetFormat, TrainingBackend};
-use crate::export::{parse_bbox, parse_keypoints, parse_mask, parse_obb, parse_polygon};
+use crate::export::yolo_label::{self, yaml_str, PoseSchema, YoloTask};
+use crate::export::{parse_bbox, parse_keypoints, parse_mask, parse_polygon};
 use crate::store::project_file::{ClassDef, ImageEntry, ProjectFile, SplitPolicy};
-use crate::utils::converters::normalize_coordinates;
 
 /// Nombres de clase en el orden en que los scripts los indexan (posición = índice).
 fn class_names(project: &ProjectFile) -> Vec<String> {
@@ -67,7 +67,7 @@ pub fn select_trainable_images(
     keep_background: bool,
 ) -> Vec<ImageEntry> {
     let class_ids: std::collections::HashSet<i64> = classes.iter().map(|c| c.id).collect();
-    images
+    let mut elegidas: Vec<ImageEntry> = images
         .into_iter()
         .filter_map(|mut img| {
             img.annotations
@@ -78,7 +78,44 @@ pub fn select_trainable_images(
                 Some(img)
             }
         })
-        .collect()
+        .collect();
+    desambiguar_nombres(&mut elegidas);
+    elegidas
+}
+
+/// Deja `name` único dentro de la lista, y sin separadores de ruta.
+///
+/// Todos los preparadores y exportadores escriben `images/{name}` y la etiqueta
+/// o máscara con el mismo nombre y otra extensión. `name` es el nombre original
+/// del archivo, que se repite con facilidad (`IM0001.png` de dos pacientes,
+/// `slice_001.png` de dos estudios): una imagen pisaba a la otra y su etiqueta se
+/// aplicaba a la que quedaba. También chocan `a.png` y `a.jpg`, que comparten
+/// `a.txt`, por eso lo que se compara es el nombre sin extensión.
+///
+/// La primera conserva su nombre; las siguientes reciben un sufijo `_2`, `_3`…
+/// El orden de la lista es el del proyecto, así que el resultado es estable.
+pub fn desambiguar_nombres(images: &mut [ImageEntry]) {
+    let mut usados: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for img in images.iter_mut() {
+        let limpio: String = img
+            .name
+            .chars()
+            .map(|c| if matches!(c, '/' | '\\' | ':' | '\0') { '_' } else { c })
+            .collect();
+        let (stem, ext) = match limpio.rfind('.') {
+            Some(pos) if pos > 0 => (limpio[..pos].to_string(), limpio[pos..].to_string()),
+            _ => (limpio.clone(), String::new()),
+        };
+        let mut candidato = stem.clone();
+        let mut n = 1usize;
+        // Sin distinguir mayúsculas: en Windows y macOS `A.png` y `a.png` son
+        // el mismo archivo.
+        while !usados.insert(candidato.to_lowercase()) {
+            n += 1;
+            candidato = format!("{}_{}", stem, n);
+        }
+        img.name = format!("{}{}", candidato, ext);
+    }
 }
 
 /// Deja en el proyecto solo las clases elegidas para este entrenamiento.
@@ -536,6 +573,15 @@ fn agrupar(images: &[ImageEntry], unidad: &str) -> Vec<Vec<usize>> {
     orden
 }
 
+/// Generador splitmix64: pequeño, sin dependencias y con buena distribución.
+fn splitmix64(estado: &mut u64) -> u64 {
+    *estado = estado.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut z = *estado;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
+}
+
 /// Reparto determinista de las imágenes en train/val/test, **agrupando por
 /// unidad natural** (ver [`group_key`]).
 ///
@@ -557,13 +603,32 @@ pub fn split_plan(
     let pol = politica(project);
     let mut grupos = agrupar(images, &pol.unit);
 
-    // `as usize` en vez de hacer la cuenta en u64: es la aritmética que ya se
-    // venía usando, y cambiarla movería el reparto de todos los proyectos
-    // existentes sin que nadie lo hubiera pedido.
-    let seed = pol.seed.unwrap_or_else(|| derive_seed(&project.id)) as usize;
-    for i in (1..grupos.len()).rev() {
-        let j = (seed.wrapping_mul(i).wrapping_add(7)) % (i + 1);
-        grupos.swap(i, j);
+    match pol.seed {
+        // Semilla escrita por el usuario: Fisher-Yates con un generador de
+        // verdad. La fórmula de abajo, con una semilla pequeña, no baraja:
+        // `seed·i + 7 (mod i+1)` vale `7 − seed (mod i+1)`, casi lo mismo para
+        // todo `i`, y el resultado es una permutación fija que deja las últimas
+        // imágenes importadas en val y test. Con la semilla 42 y 100 imágenes
+        // era `swap(i, i − 34)` para todo i ≥ 35.
+        Some(seed) => {
+            let mut estado = seed;
+            for i in (1..grupos.len()).rev() {
+                let j = (splitmix64(&mut estado) % (i as u64 + 1)) as usize;
+                grupos.swap(i, j);
+            }
+        }
+        // Semilla derivada del id del proyecto (del orden de 2⁶⁰): el producto
+        // desborda y la fórmula sí mezcla. Se conserva tal cual, con su
+        // aritmética en `usize`, porque cambiarla movería el reparto de todos
+        // los proyectos existentes y sus entrenamientos dejarían de ser
+        // comparables con los anteriores.
+        None => {
+            let seed = derive_seed(&project.id) as usize;
+            for i in (1..grupos.len()).rev() {
+                let j = (seed.wrapping_mul(i).wrapping_add(7)) % (i + 1);
+                grupos.swap(i, j);
+            }
+        }
     }
 
     let counts = compute_split(total, val_split, test_split);
@@ -824,6 +889,15 @@ pub fn prepare_dataset(
     let plan = &repartido.plan;
     let has_test = plan.has_test();
 
+    // Pose: el número de puntos sale de las anotaciones y va a `data.yaml`.
+    let pose = if task == "pose" {
+        Some(PoseSchema::deducir(images).ok_or_else(|| {
+            "El proyecto no tiene anotaciones de keypoints para entrenar pose".to_string()
+        })?)
+    } else {
+        None
+    };
+
     let format = if task == "classify" {
         DatasetFormat::ImageFolder
     } else {
@@ -842,7 +916,15 @@ pub fn prepare_dataset(
             ds.declare(keys::IMAGEFOLDER_TEST, "test");
         }
     } else {
-        prepare_detection_dataset(images_dir, project, images, output_dir, plan, task)?;
+        prepare_detection_dataset(
+            images_dir,
+            project,
+            images,
+            output_dir,
+            plan,
+            task,
+            pose.as_ref(),
+        )?;
         ds.declare(keys::IMAGES_TRAIN, "images/train")
             .declare(keys::IMAGES_VAL, "images/val")
             .declare(keys::LABELS_TRAIN, "labels/train")
@@ -855,7 +937,7 @@ pub fn prepare_dataset(
 
     // Generar data.yaml
     let yaml_path = output_dir.join("data.yaml");
-    let yaml_content = generate_data_yaml(project, output_dir, task, has_test);
+    let yaml_content = generate_data_yaml(project, output_dir, task, has_test, pose.as_ref());
     std::fs::write(&yaml_path, &yaml_content)
         .map_err(|e| format!("Error escribiendo data.yaml: {}", e))?;
     ds.declare(keys::DATA_YAML, "data.yaml");
@@ -870,6 +952,7 @@ fn prepare_detection_dataset(
     output_dir: &Path,
     plan: &SplitPlan,
     task: &str,
+    pose: Option<&PoseSchema>,
 ) -> Result<(), String> {
     let splits = plan.splits();
 
@@ -882,7 +965,15 @@ fn prepare_detection_dataset(
 
     for (split, idxs) in &splits {
         for &idx in *idxs {
-            copy_image_and_label(images_dir, project, &images[idx], output_dir, split, task)?;
+            copy_image_and_label(
+                images_dir,
+                project,
+                &images[idx],
+                output_dir,
+                split,
+                task,
+                pose,
+            )?;
         }
     }
 
@@ -921,6 +1012,7 @@ fn copy_image_and_label(
     output_dir: &Path,
     split: &str,
     task: &str,
+    pose: Option<&PoseSchema>,
 ) -> Result<(), String> {
     // Copiar imagen
     let src_path = images_dir.join(&image.file);
@@ -937,7 +1029,7 @@ fn copy_image_and_label(
     crate::store::io::copiar_en_claro(&src_path, &dest)?;
 
     // Generar label
-    let label_content = generate_label(image, project, task);
+    let label_content = generate_label(image, project, task, pose);
     let label_name = replace_ext(&image.name, "txt");
     let label_path = output_dir.join("labels").join(split).join(&label_name);
     std::fs::write(&label_path, &label_content)
@@ -987,12 +1079,16 @@ fn generate_data_yaml(
     output_dir: &Path,
     task: &str,
     has_test: bool,
+    pose: Option<&PoseSchema>,
 ) -> String {
     let mut lines = vec![
         "# YOLO Training Dataset".to_string(),
         "# Generated by Annotix".to_string(),
         String::new(),
-        format!("path: {}", output_dir.to_string_lossy().replace('\\', "/")),
+        format!(
+            "path: {}",
+            yaml_str(&output_dir.to_string_lossy().replace('\\', "/"))
+        ),
     ];
 
     if task == "classify" {
@@ -1014,128 +1110,32 @@ fn generate_data_yaml(
     lines.push("names:".to_string());
 
     for (i, cls) in project.classes.iter().enumerate() {
-        lines.push(format!("  {}: {}", i, cls.name));
+        lines.push(format!("  {}: {}", i, yaml_str(&cls.name)));
+    }
+
+    if let Some(schema) = pose {
+        lines.extend(schema.yaml_lines());
     }
 
     lines.join("\n")
 }
 
-fn generate_label(image: &ImageEntry, project: &ProjectFile, task: &str) -> String {
-    let mut lines = Vec::new();
-
-    for ann in &image.annotations {
-        // Mapear class_id al índice secuencial
-        let class_idx = project.classes.iter().position(|c| c.id == ann.class_id);
-        let class_idx = match class_idx {
-            Some(idx) => idx,
-            None => continue,
-        };
-
-        match (ann.annotation_type.as_str(), task) {
-            ("bbox", "detect") | ("bbox", _) if task != "segment" => {
-                if let Some(bbox) = parse_bbox(&ann.data) {
-                    let (nx, ny, nw, nh) = normalize_coordinates(
-                        bbox.x,
-                        bbox.y,
-                        bbox.width,
-                        bbox.height,
-                        image.width as f64,
-                        image.height as f64,
-                    );
-                    let x_center = nx + nw / 2.0;
-                    let y_center = ny + nh / 2.0;
-                    lines.push(format!(
-                        "{} {:.6} {:.6} {:.6} {:.6}",
-                        class_idx, x_center, y_center, nw, nh
-                    ));
-                }
-            }
-            ("obb", "obb") => {
-                if let Some(obb) = parse_obb(&ann.data) {
-                    let (min_x, min_y, max_x, max_y) = crate::utils::converters::obb_to_aabbox(
-                        obb.x,
-                        obb.y,
-                        obb.width,
-                        obb.height,
-                        obb.rotation,
-                    );
-                    let w = max_x - min_x;
-                    let h = max_y - min_y;
-                    let (nx, ny, nw, nh) = normalize_coordinates(
-                        min_x,
-                        min_y,
-                        w,
-                        h,
-                        image.width as f64,
-                        image.height as f64,
-                    );
-                    let x_center = nx + nw / 2.0;
-                    let y_center = ny + nh / 2.0;
-                    lines.push(format!(
-                        "{} {:.6} {:.6} {:.6} {:.6}",
-                        class_idx, x_center, y_center, nw, nh
-                    ));
-                }
-            }
-            ("polygon", "segment") | ("instance-segmentation", "segment") => {
-                if let Some(poly) = parse_polygon(&ann.data) {
-                    let mut parts = vec![format!("{}", class_idx)];
-                    for (px, py) in &poly.points {
-                        let nx = px / image.width as f64;
-                        let ny = py / image.height as f64;
-                        parts.push(format!(
-                            "{:.6} {:.6}",
-                            nx.clamp(0.0, 1.0),
-                            ny.clamp(0.0, 1.0)
-                        ));
-                    }
-                    lines.push(parts.join(" "));
-                }
-            }
-            ("bbox", "segment") => {
-                // Bbox como polígono rectangular para segmentación
-                if let Some(bbox) = parse_bbox(&ann.data) {
-                    let (nx, ny, nw, nh) = normalize_coordinates(
-                        bbox.x,
-                        bbox.y,
-                        bbox.width,
-                        bbox.height,
-                        image.width as f64,
-                        image.height as f64,
-                    );
-                    let x1 = nx;
-                    let y1 = ny;
-                    let x2 = nx + nw;
-                    let y2 = ny + nh;
-                    lines.push(format!(
-                        "{} {:.6} {:.6} {:.6} {:.6} {:.6} {:.6} {:.6} {:.6}",
-                        class_idx, x1, y1, x2, y1, x2, y2, x1, y2
-                    ));
-                }
-            }
-            _ => {
-                // Fallback: bbox para detect
-                if let Some(bbox) = parse_bbox(&ann.data) {
-                    let (nx, ny, nw, nh) = normalize_coordinates(
-                        bbox.x,
-                        bbox.y,
-                        bbox.width,
-                        bbox.height,
-                        image.width as f64,
-                        image.height as f64,
-                    );
-                    let x_center = nx + nw / 2.0;
-                    let y_center = ny + nh / 2.0;
-                    lines.push(format!(
-                        "{} {:.6} {:.6} {:.6} {:.6}",
-                        class_idx, x_center, y_center, nw, nh
-                    ));
-                }
-            }
-        }
-    }
-
-    lines.join("\n")
+/// Etiqueta YOLO de una imagen. El generador es el mismo que usa la
+/// exportación (`export::yolo_label`): un solo sitio decide cómo se escribe cada
+/// tipo de anotación.
+fn generate_label(
+    image: &ImageEntry,
+    project: &ProjectFile,
+    task: &str,
+    pose: Option<&PoseSchema>,
+) -> String {
+    yolo_label::generar(
+        image,
+        &project.classes,
+        YoloTask::from_training_task(task),
+        pose,
+    )
+    .texto
 }
 
 fn replace_ext(filename: &str, new_ext: &str) -> String {
@@ -1625,14 +1625,63 @@ fn copy_image_and_mask(
 }
 
 /// Genera una máscara PNG grayscale con class_idx secuencial (0=bg, 1..N=clases)
-fn generate_segmentation_mask(
+/// Una anotación lista para pintarse en la máscara semántica.
+enum Forma {
+    Poligono(Vec<(f64, f64)>),
+    /// Máscara ya decodificada, al tamaño de la imagen: `true` = dentro.
+    Pixeles(Vec<bool>),
+}
+
+/// Decodifica una máscara `base64png` a un mapa de bits del tamaño de la imagen.
+///
+/// Si el PNG tiene otro tamaño se reescala (vecino más próximo). Antes se
+/// copiaba la esquina común: una máscara pintada sobre una imagen que luego se
+/// redimensionó quedaba recortada y descolocada sin ningún aviso.
+pub(crate) fn decodificar_mascara(base64png: &str, w: u32, h: u32) -> Result<Vec<bool>, String> {
+    use base64::Engine;
+    let engine = base64::engine::general_purpose::STANDARD;
+    let b64_str = match base64png.find(',') {
+        Some(pos) => &base64png[pos + 1..],
+        None => base64png,
+    };
+    let png_data = engine
+        .decode(b64_str)
+        .map_err(|e| format!("Error decodificando base64: {}", e))?;
+    let mut rgba = image::load_from_memory(&png_data)
+        .map_err(|e| format!("Error cargando mask PNG: {}", e))?
+        .to_rgba8();
+    if rgba.width() != w || rgba.height() != h {
+        rgba = image::imageops::resize(&rgba, w, h, image::imageops::FilterType::Nearest);
+    }
+    Ok(rgba.pixels().map(|p| p[3] > 128).collect())
+}
+
+/// Máscara semántica de una imagen: PNG de 8 bits donde 0 es el fondo y el
+/// valor `i + 1` es la clase en la posición `i` de `project.classes`.
+///
+/// La usan el entrenamiento y la exportación `unet-masks`, para que el dataset
+/// exportado sea el mismo con el que entrena la app.
+///
+/// Donde dos anotaciones se solapan gana la de menor área: las estructuras
+/// pequeñas (una lesión dentro de un órgano) quedan encima de las grandes. A
+/// igual área gana la que va después en la lista. Antes ganaba siempre la
+/// última, así que el resultado dependía del orden en que se anotó.
+pub(crate) fn generate_segmentation_mask(
     image: &ImageEntry,
     project: &ProjectFile,
 ) -> Result<Vec<u8>, String> {
+    if project.classes.len() > 255 {
+        return Err(format!(
+            "Una máscara de 8 bits admite 255 clases y el proyecto tiene {}",
+            project.classes.len()
+        ));
+    }
     let w = image.width;
     let h = image.height;
     let mut mask_img = GrayImage::from_pixel(w, h, Luma([0u8]));
 
+    // (área, valor de clase, forma)
+    let mut formas: Vec<(f64, u8, Forma)> = Vec::new();
     for ann in &image.annotations {
         // Sequential class index: position in classes list + 1 (0 = background)
         let class_idx = match project.classes.iter().position(|c| c.id == ann.class_id) {
@@ -1643,12 +1692,15 @@ fn generate_segmentation_mask(
         match ann.annotation_type.as_str() {
             "mask" => {
                 if let Some(mask_data) = parse_mask(&ann.data) {
-                    draw_mask_on_target(&mut mask_img, &mask_data.base64png, class_idx)?;
+                    let bits = decodificar_mascara(&mask_data.base64png, w, h)?;
+                    let area = bits.iter().filter(|b| **b).count() as f64;
+                    formas.push((area, class_idx, Forma::Pixeles(bits)));
                 }
             }
             "polygon" | "instance-segmentation" => {
                 if let Some(poly_data) = parse_polygon(&ann.data) {
-                    draw_polygon_on_target(&mut mask_img, &poly_data.points, class_idx);
+                    let area = polygon_area(&poly_data.points);
+                    formas.push((area, class_idx, Forma::Poligono(poly_data.points)));
                 }
             }
             "bbox" => {
@@ -1660,10 +1712,31 @@ fn generate_segmentation_mask(
                         (bbox.x + bbox.width, bbox.y + bbox.height),
                         (bbox.x, bbox.y + bbox.height),
                     ];
-                    draw_polygon_on_target(&mut mask_img, &points, class_idx);
+                    formas.push((
+                        (bbox.width * bbox.height).abs(),
+                        class_idx,
+                        Forma::Poligono(points),
+                    ));
                 }
             }
             _ => {}
+        }
+    }
+
+    // De mayor a menor área; `sort_by` es estable, así que el empate conserva
+    // el orden de la lista. Un área NaN se trata como la mayor (se pinta antes).
+    formas.sort_by(|a, b| b.0.total_cmp(&a.0));
+
+    for (_, valor, forma) in &formas {
+        match forma {
+            Forma::Poligono(points) => draw_polygon_on_target(&mut mask_img, points, *valor),
+            Forma::Pixeles(bits) => {
+                for (px, dentro) in mask_img.pixels_mut().zip(bits) {
+                    if *dentro {
+                        *px = Luma([*valor]);
+                    }
+                }
+            }
         }
     }
 
@@ -1674,6 +1747,16 @@ fn generate_segmentation_mask(
         .map_err(|e| format!("Error codificando mask PNG: {}", e))?;
 
     Ok(buf.into_inner())
+}
+
+/// ¿Tiene la imagen algo que se pueda pintar en una máscara semántica?
+pub(crate) fn tiene_formas_de_mascara(image: &ImageEntry) -> bool {
+    image.annotations.iter().any(|a| {
+        matches!(
+            a.annotation_type.as_str(),
+            "mask" | "polygon" | "instance-segmentation" | "bbox"
+        )
+    })
 }
 
 /// Rasteriza un polígono sobre la máscara con scanline fill
@@ -1723,7 +1806,8 @@ fn rellenar_poligono(points: &[(f64, f64)], ancho: u32, alto: u32, mut pintar: i
             }
         }
 
-        intersections.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        // `total_cmp`: un punto NaN no debe tumbar la preparación con un pánico.
+        intersections.sort_by(|a, b| a.total_cmp(b));
 
         for pair in intersections.chunks(2) {
             if pair.len() == 2 {
@@ -1737,44 +1821,6 @@ fn rellenar_poligono(points: &[(f64, f64)], ancho: u32, alto: u32, mut pintar: i
             }
         }
     }
-}
-
-/// Aplica una máscara base64 PNG sobre la imagen target
-fn draw_mask_on_target(
-    target: &mut GrayImage,
-    base64png: &str,
-    class_value: u8,
-) -> Result<(), String> {
-    use base64::Engine;
-    let engine = base64::engine::general_purpose::STANDARD;
-
-    let b64_str = if let Some(pos) = base64png.find(',') {
-        &base64png[pos + 1..]
-    } else {
-        base64png
-    };
-
-    let png_data = engine
-        .decode(b64_str)
-        .map_err(|e| format!("Error decodificando base64: {}", e))?;
-
-    let mask_image = image::load_from_memory(&png_data)
-        .map_err(|e| format!("Error cargando mask PNG: {}", e))?;
-    let rgba = mask_image.to_rgba8();
-
-    let target_w = target.width().min(rgba.width());
-    let target_h = target.height().min(rgba.height());
-
-    for y in 0..target_h {
-        for x in 0..target_w {
-            let pixel = rgba.get_pixel(x, y);
-            if pixel[3] > 128 {
-                target.put_pixel(x, y, Luma([class_value]));
-            }
-        }
-    }
-
-    Ok(())
 }
 
 // ─── Dataset Router ─────────────────────────────────────────────────────────

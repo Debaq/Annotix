@@ -151,8 +151,26 @@ pub fn escribir_archivo(dir: &Path, nombre: &str, datos: &[u8]) -> Result<(), St
     };
     let ruta = dir.join(nombre);
     let tmp = dir.join(format!("{nombre}.tmp"));
-    std::fs::write(&tmp, &datos).map_err(|e| format!("Error escribiendo {nombre}.tmp: {e}"))?;
-    std::fs::rename(&tmp, &ruta).map_err(|e| format!("Error renombrando {nombre}.tmp: {e}"))
+    // `sync_all` antes del rename: sin él, un corte de energía justo después
+    // puede dejar el archivo renombrado con 0 bytes (los metadatos llegan al
+    // disco antes que los datos) y se pierde todo el etiquetado.
+    {
+        use std::io::Write;
+        let mut f = std::fs::File::create(&tmp)
+            .map_err(|e| format!("Error escribiendo {nombre}.tmp: {e}"))?;
+        f.write_all(&datos)
+            .map_err(|e| format!("Error escribiendo {nombre}.tmp: {e}"))?;
+        f.sync_all()
+            .map_err(|e| format!("Error volcando {nombre}.tmp a disco: {e}"))?;
+    }
+    std::fs::rename(&tmp, &ruta).map_err(|e| format!("Error renombrando {nombre}.tmp: {e}"))?;
+    // El rename vive en el directorio: también hay que volcarlo. En Windows no
+    // se puede abrir un directorio así; allí el rename ya es duradero.
+    #[cfg(unix)]
+    if let Ok(d) = std::fs::File::open(dir) {
+        let _ = d.sync_all();
+    }
+    Ok(())
 }
 
 // ─── Lectura ligera para listado de proyectos ───────────────────────────────

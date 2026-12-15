@@ -137,7 +137,7 @@ export function ImageCard({ image }: ImageCardProps) {
   };
 
   const isSelected = currentImageId === image.id;
-  const isAnnotated = image.annotations.length > 0;
+  const isAnnotated = image.annotations.length > 0 || !!image.isBackground;
 
   return (
     <div

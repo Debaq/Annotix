@@ -28,5 +28,6 @@
   "title": "Criptografia em repouso",
   "tooShort": "Curta demais: oito caracteres é o mínimo, e uma frase longa vale mais que uma senha estranha.",
   "unlock": "Desbloquear",
-  "working": "Criptografando…"
+  "working": "Criptografando…",
+  "removeSlotPassphrase": "Frase de outro slot (necessária para remover um)"
 }

@@ -28,5 +28,6 @@
   "title": "Chiffrement au repos",
   "tooShort": "Trop court : huit caractères au minimum, et une longue phrase vaut mieux qu’un mot de passe étrange.",
   "unlock": "Déverrouiller",
-  "working": "Chiffrement en cours…"
+  "working": "Chiffrement en cours…",
+  "removeSlotPassphrase": "Phrase secrète d'un autre emplacement (requise pour en retirer un)"
 }

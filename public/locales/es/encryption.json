@@ -28,5 +28,6 @@
   "keyWarning": "Quien tenga esta clave puede leer el proyecto entero, hoy y siempre. Pásala por un canal seguro y guárdala como guardarías la frase: es también la única copia de seguridad frente a un olvido.",
   "disable": "Quitar el cifrado",
   "disableDesc": "Deja todos los archivos en claro en el disco. Hace falta la frase aunque el proyecto esté abierto.",
-  "disableConfirm": "Descifrar el proyecto"
+  "disableConfirm": "Descifrar el proyecto",
+  "removeSlotPassphrase": "Frase de otra ranura (para poder quitar una)"
 }

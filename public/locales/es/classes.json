@@ -13,7 +13,7 @@
   "editTitle": "Editar Clase",
   "deleteTitle": "Eliminar Clase",
   "deleteQuestion": "¿Qué deseas hacer con esta clase?",
-  "deleteWarning": "Esta clase tiene",
+  "deleteWarning": "Al guardar se eliminará todo lo etiquetado con las clases borradas:\n\n{{list}}\n\nNo se puede deshacer. ¿Continuar?",
   "annotations": "anotaciones",
   "deleteAll": "Eliminar Clase y Anotaciones",
   "name": "Nombre",
@@ -30,5 +30,7 @@
   "descriptionPlaceholder": "Describe esta clase…",
   "editDescription": "Descripción",
   "moveDown": "Mover abajo",
-  "moveUp": "Mover arriba"
+  "moveUp": "Mover arriba",
+  "deleteWarningItem": "{{name}}: {{count}} etiquetas",
+  "saveError": "No se pudieron guardar las clases: {{error}}"
 }

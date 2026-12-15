@@ -26,6 +26,9 @@ export function useTSAnnotations({ timeseriesId }: UseTSAnnotationsProps) {
   const [isDrawing, setIsDrawing] = useState(false);
   const [tempAnnotation, setTempAnnotation] = useState<Partial<TimeSeriesAnnotation> | null>(null);
   const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  // Lista vigente, fuera del ciclo de render: `mutate` calcula desde aquí.
+  const annotationsRef = useRef<TimeSeriesAnnotation[]>([]);
+  annotationsRef.current = annotations;
 
   // Load annotations when timeseries changes
   useEffect(() => {
@@ -56,11 +59,12 @@ export function useTSAnnotations({ timeseriesId }: UseTSAnnotationsProps) {
     async (transform: (prev: TimeSeriesAnnotation[]) => TimeSeriesAnnotation[]) => {
       if (!timeseriesId || !currentProjectId) return null;
 
-      let next: TimeSeriesAnnotation[] = [];
-      setAnnotations((prev) => {
-        next = transform(prev);
-        return next;
-      });
+      // Se calcula desde la referencia y no dentro del updater de React: el
+      // updater puede ejecutarse más tarde (en el render), y entonces se
+      // guardaba la lista vacía y se perdían todas las anotaciones.
+      const next = transform(annotationsRef.current);
+      annotationsRef.current = next;
+      setAnnotations(next);
 
       // La cola serializa las escrituras: el backend reemplaza la lista
       // completa, así que dos guardados en vuelo se sobrescribirían.

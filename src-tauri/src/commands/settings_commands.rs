@@ -155,12 +155,64 @@ pub fn list_installed_packages() -> Result<Vec<InstalledPackage>, String> {
         .collect())
 }
 
+/// Valida un requisito de pip: nombre, extras opcionales y versión opcional.
+///
+/// `pip install <arg>` interpreta cualquier cosa que empiece por `-` como opción
+/// (`--index-url=…`, `-r archivo`) y acepta URLs y rutas (`git+https://…`), que
+/// ejecutan el `setup.py` del atacante. Se exige la forma `nombre[extras]==ver`.
+pub(crate) fn paquete_pip_valido(pkg: &str) -> bool {
+    fn nombre_ok(c: char) -> bool {
+        c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')
+    }
+    if pkg.is_empty() || pkg.len() > 200 || pkg.starts_with('-') {
+        return false;
+    }
+    // nombre
+    let fin_nombre = pkg.find(|c: char| !nombre_ok(c)).unwrap_or(pkg.len());
+    if fin_nombre == 0 {
+        return false;
+    }
+    let mut resto = &pkg[fin_nombre..];
+    // extras opcionales: [a,b]
+    if let Some(r) = resto.strip_prefix('[') {
+        let Some(cierre) = r.find(']') else {
+            return false;
+        };
+        let extras = &r[..cierre];
+        if extras.is_empty()
+            || !extras
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | ',' | '-'))
+        {
+            return false;
+        }
+        resto = &r[cierre + 1..];
+    }
+    if resto.is_empty() {
+        return true;
+    }
+    // versión opcional: (==|>=|<=|~=) valor
+    let Some(ver) = ["==", ">=", "<=", "~="]
+        .iter()
+        .find_map(|op| resto.strip_prefix(op))
+    else {
+        return false;
+    };
+    !ver.is_empty()
+        && ver
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '*' | '+' | '!' | '_' | '-'))
+}
+
 #[tauri::command]
 pub async fn update_packages(
     app: AppHandle,
     cache: State<'_, TrainingEnvCache>,
     packages: Vec<String>,
 ) -> Result<(), String> {
+    if let Some(malo) = packages.iter().find(|p| !paquete_pip_valido(p)) {
+        return Err(format!("Nombre de paquete no permitido: {malo}"));
+    }
     let pkgs_ref: Vec<&str> = packages.iter().map(|s| s.as_str()).collect();
 
     let app_clone = app.clone();
@@ -486,5 +538,29 @@ fn suggest_cuda_from_driver(driver_version: &str) -> Option<String> {
         Some("12.1".to_string())
     } else {
         None
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::paquete_pip_valido;
+
+    #[test]
+    fn acepta_requisitos_normales() {
+        for ok in ["numpy", "ultralytics", "torch==2.1.0", "opencv-python>=4.8", "uvicorn[standard]", "a.b_c~=1.*", "pkg[x,y]==1.0+cpu"] {
+            assert!(paquete_pip_valido(ok), "{ok}");
+        }
+    }
+
+    #[test]
+    fn rechaza_opciones_urls_y_rutas() {
+        for mal in [
+            "", "--index-url=http://evil/simple", "-r", "-rreq.txt", "git+https://evil/x.git",
+            "https://evil/x.whl", "./local", "/tmp/x.whl", "numpy --pre", "numpy;rm", "pkg @ http://x",
+            "numpy==", "pkg[", "pkg[]", "pkg>1",
+        ] {
+            assert!(!paquete_pip_valido(mal), "{mal}");
+        }
     }
 }

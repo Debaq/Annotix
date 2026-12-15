@@ -1,3 +1,4 @@
+import { isTypingTarget } from '../utils/isTypingTarget';
 import { useEffect, useRef } from 'react';
 import { useUIStore } from '../store/uiStore';
 import { useCurrentProject } from '../../projects/hooks/useCurrentProject';
@@ -5,7 +6,7 @@ import { useImageNavigation } from '../../gallery/hooks/useImageNavigation';
 import { useAnnotations } from '../../canvas/hooks/useAnnotations';
 import { useSamStore } from '../../sam/store/useSamStore';
 import { CLASS_SHORTCUTS } from '../constants';
-import { matchesShortcut } from '../utils/matchShortcut';
+import { matchesShortcut, pisaUnAtajoDeHerramienta } from '../utils/matchShortcut';
 import type { AnnotationData } from '@/lib/db';
 
 export function useKeyboardShortcuts() {
@@ -19,15 +20,8 @@ export function useKeyboardShortcuts() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if typing in input/textarea
-      const target = e.target as HTMLElement;
-      if (
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.isContentEditable
-      ) {
-        return;
-      }
+      // Ignorar si se escribe en un campo o hay un diálogo abierto
+      if (isTypingTarget(e)) return;
 
       const key = e.key.toLowerCase();
 
@@ -109,7 +103,7 @@ export function useKeyboardShortcuts() {
 
       // Letra atajo: flush buffer pendiente y aplicar
       const classIndex = CLASS_SHORTCUTS.indexOf(key);
-      if (classIndex !== -1 && !e.ctrlKey && !e.metaKey) {
+      if (classIndex !== -1 && !e.ctrlKey && !e.metaKey && !pisaUnAtajoDeHerramienta(e)) {
         if (project?.classes && project.classes[classIndex]) {
           e.preventDefault();
           flushBuffer();

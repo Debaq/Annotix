@@ -135,17 +135,68 @@ pub fn leer(ruta: &std::path::Path, project_id: &str) -> Result<MedicalImage, St
         return Err("El archivo no tiene píxeles".to_string());
     }
 
-    let crudos: Vec<f64> = decodificado
-        .to_vec::<f64>()
-        .map_err(|e| format!("No se pudieron convertir los píxeles: {}", e))?;
+    use dicom_pixeldata::PhotometricInterpretation as Foto;
+    let foto = decodificado.photometric_interpretation().clone();
+    let muestras = decodificado.samples_per_pixel() as usize;
+    let fotogramas = decodificado.number_of_frames();
+    let mut avisos_pixeles: Vec<String> = Vec::new();
 
-    // Sólo el primer fotograma: una serie multi-frame se importa cuadro a cuadro
-    // por otro camino, y mezclarlos aquí daría una imagen con el doble de filas.
-    let por_fotograma = (width * height) as usize;
-    let crudos: Vec<f64> = crudos.into_iter().take(por_fotograma).collect();
-    if crudos.len() < por_fotograma {
-        return Err("El archivo declara más píxeles de los que trae".to_string());
+    // Sólo el primer fotograma, y sólo ese se convierte: convertir un cine de
+    // ecografía entero a f64 para quedarse con un cuadro costaba gigas.
+    let crudos: Vec<f64> = decodificado
+        .to_vec_frame::<f64>(0)
+        .map_err(|e| format!("No se pudieron convertir los píxeles: {}", e))?;
+    if fotogramas > 1 {
+        avisos_pixeles.push(format!(
+            "El archivo trae {} fotogramas: sólo se importó el primero.",
+            fotogramas
+        ));
     }
+
+    let por_fotograma = (width * height) as usize;
+    let crudos: Vec<f64> = if muestras <= 1 {
+        if crudos.len() < por_fotograma {
+            return Err("El archivo declara más píxeles de los que trae".to_string());
+        }
+        crudos.into_iter().take(por_fotograma).collect()
+    } else if muestras == 3 && foto == Foto::Rgb {
+        // Color (ecografía, endoscopia): las muestras vienen intercaladas R,G,B.
+        // Quedarse con las primeras `w·h` daba un tercio de la imagen mal
+        // entrelazado, sin error. Se pasa a luminancia y se dice.
+        if crudos.len() < por_fotograma * 3 {
+            return Err("El archivo declara más píxeles de los que trae".to_string());
+        }
+        avisos_pixeles.push(
+            "Imagen en color: se importó convertida a escala de grises.".to_string(),
+        );
+        crudos
+            .chunks_exact(3)
+            .take(por_fotograma)
+            .map(|p| 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2])
+            .collect()
+    } else {
+        return Err(format!(
+            "DICOM en color con codificación {:?} ({} muestras por píxel): no se admite. \
+             Conviértelo antes a RGB o a escala de grises.",
+            foto, muestras
+        ));
+    };
+
+    // MONOCHROME1: el valor mínimo es blanco. Se invierte para que todo el
+    // corpus quede en la misma polaridad (mínimo = negro); si no, una radiografía
+    // CR/DX entraba en negativo.
+    let invertir = foto == Foto::Monochrome1;
+    let crudos: Vec<f64> = if invertir {
+        let (lo, hi) = crudos
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(lo, hi), v| (lo.min(*v), hi.max(*v)));
+        avisos_pixeles.push(
+            "Imagen MONOCHROME1: se invirtió para que el mínimo sea negro.".to_string(),
+        );
+        crudos.into_iter().map(|v| lo + hi - v).collect()
+    } else {
+        crudos
+    };
 
     // ─── Unidades físicas ───────────────────────────────────────────────────
     // `to_vec` ya aplicó el LUT de modalidad —el `valor · slope + intercept` que
@@ -167,7 +218,12 @@ pub fn leer(ruta: &std::path::Path, project_id: &str) -> Result<MedicalImage, St
     let del_archivo = numero(&obj, tags::WINDOW_CENTER)
         .zip(numero(&obj, tags::WINDOW_WIDTH))
         .filter(|(_, w)| *w > 0.0)
-        .map(|(center, width)| Window { center, width });
+        // La ventana del archivo está en la polaridad original: si la imagen se
+        // invirtió, el centro se refleja igual.
+        .map(|(center, width)| Window {
+            center: if invertir { rango.0 + rango.1 - center } else { center },
+            width,
+        });
 
     let window = del_archivo.unwrap_or_else(|| windowing::ventana_automatica(&valores));
     let gray = windowing::aplicar(&valores, window);
@@ -177,6 +233,18 @@ pub fn leer(ruta: &std::path::Path, project_id: &str) -> Result<MedicalImage, St
         warnings: deident::avisos_estandar(),
         ..Default::default()
     };
+    // El propio archivo puede declarar que lleva texto quemado en los píxeles.
+    if texto(&obj, dicom_object::Tag(0x0028, 0x0301))
+        .map(|v| v.trim().eq_ignore_ascii_case("YES"))
+        .unwrap_or(false)
+    {
+        informe.warnings.push(
+            "Este archivo declara BurnedInAnnotation = YES: lleva texto quemado en \
+             la imagen, posiblemente datos del paciente. Revísalo antes de compartir."
+                .to_string(),
+        );
+    }
+    informe.warnings.extend(avisos_pixeles);
 
     for (g, e, nombre) in deident::A_ELIMINAR {
         let tag = dicom_object::Tag(*g, *e);
@@ -221,7 +289,9 @@ pub fn leer(ruta: &std::path::Path, project_id: &str) -> Result<MedicalImage, St
         repetition_time: numero(&obj, tags::REPETITION_TIME),
         echo_time: numero(&obj, tags::ECHO_TIME),
         magnetic_field_strength: numero(&obj, tags::MAGNETIC_FIELD_STRENGTH),
-        protocol_name: texto(&obj, tags::PROTOCOL_NAME),
+        // Texto libre que algunos equipos rellenan con datos del paciente: no
+        // se conserva.
+        protocol_name: None,
         patient_sex: texto(&obj, tags::PATIENT_SEX),
         patient_age_years: texto(&obj, tags::PATIENT_AGE).and_then(|a| edad_en_anios(&a)),
         window: Some(window),

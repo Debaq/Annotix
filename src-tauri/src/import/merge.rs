@@ -369,5 +369,6 @@ pub fn merge<F: Fn(f64)>(
             classes_count: classes.len(),
             annotations_count: total_annotations,
         },
+        warnings: Vec::new(),
     })
 }

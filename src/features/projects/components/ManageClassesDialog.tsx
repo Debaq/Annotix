@@ -14,6 +14,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Project, ClassDefinition } from '@/lib/db';
+import { useToast } from '@/components/hooks/use-toast';
 
 interface ManageClassesDialogProps {
   project: Project;
@@ -23,6 +24,7 @@ interface ManageClassesDialogProps {
 export function ManageClassesDialog({ project, trigger }: ManageClassesDialogProps) {
   const { t } = useTranslation();
   const { saveClasses } = useProjects();
+  const { toast } = useToast();
   const [open, setOpen] = useState(false);
   // Modo estudio: mientras el diálogo está abierto, el paso activo es este.
   useStudyStep('configure_classes', open);
@@ -38,10 +40,10 @@ export function ManageClassesDialog({ project, trigger }: ManageClassesDialogPro
   const handleUpdate = async () => {
     setIsUpdating(true);
     try {
-      await saveClasses(project.id!, classes);
-      setOpen(false);
+      if (await saveClasses(project.id!, classes)) setOpen(false);
     } catch (error) {
       console.error('Failed to update classes:', error);
+      toast({ title: t('classes.saveError', { error: String(error) }), variant: 'destructive' });
     } finally {
       setIsUpdating(false);
     }

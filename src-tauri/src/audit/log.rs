@@ -115,16 +115,41 @@ fn abrir(path: &Path, project_id: &str, actor: &str) -> Result<Abierto, String> 
     let cont = continuacion(&lectura.plano);
     let cola_truncada = cont.cola_truncada || lectura.bytes_validos < tam_en_disco(path);
 
+    // Nunca se trunca por un fallo de descifrado que no sea la última línea a
+    // medias: una línea intermedia corrupta o una clave equivocada harían
+    // desaparecer todo el historial detrás de ella, sin vuelta atrás.
+    if lectura.sal.is_some() && !lectura.cola_recuperable {
+        return Err(
+            "El registro de auditoría tiene una línea que no se puede descifrar \
+             (manipulada, dañada o clave equivocada). No se modifica el archivo."
+                .to_string(),
+        );
+    }
+
     if cola_truncada {
-        let entera = OpenOptions::new()
-            .write(true)
-            .open(path)
-            .map_err(|e| format!("No se pudo abrir el registro: {}", e))?;
         let hasta = if lectura.sal.is_some() {
             lectura.bytes_validos as u64
         } else {
             cont.bytes_validos as u64
         };
+        // En vez de borrar la cola, se aparta en `audit.jsonl.discarded`.
+        let crudo = std::fs::read(path)
+            .map_err(|e| format!("No se pudo leer el registro: {}", e))?;
+        if (hasta as usize) < crudo.len() {
+            let mut apartado = path.as_os_str().to_owned();
+            apartado.push(".discarded");
+            let mut f = OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(PathBuf::from(apartado))
+                .map_err(|e| format!("No se pudo apartar la cola descartada: {}", e))?;
+            f.write_all(&crudo[hasta as usize..])
+                .map_err(|e| format!("No se pudo apartar la cola descartada: {}", e))?;
+        }
+        let entera = OpenOptions::new()
+            .write(true)
+            .open(path)
+            .map_err(|e| format!("No se pudo abrir el registro: {}", e))?;
         entera
             .set_len(hasta)
             .map_err(|e| format!("No se pudo descartar la cola truncada: {}", e))?;
@@ -181,7 +206,7 @@ fn abrir(path: &Path, project_id: &str, actor: &str) -> Result<Abierto, String> 
         events::LOG_OPENED,
         serde_json::json!({
             "app_version": crate::study::log::app_version(),
-            "discarded_partial_line": cont.cola_truncada,
+            "discarded_partial_line": cola_truncada,
         }),
     )?;
 

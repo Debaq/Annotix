@@ -28,5 +28,6 @@
   "title": "Cifratura a riposo",
   "tooShort": "Troppo corta: il minimo è otto caratteri, e una frase lunga è meglio di una password strana.",
   "unlock": "Sblocca",
-  "working": "Cifratura in corso…"
+  "working": "Cifratura in corso…",
+  "removeSlotPassphrase": "Frase di un altro slot (necessaria per rimuoverne uno)"
 }

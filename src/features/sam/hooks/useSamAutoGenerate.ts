@@ -37,6 +37,9 @@ export function useSamAutoGenerate({ projectId, imageId, annotations }: Params) 
   const annsRef = useRef(annotations);
   annsRef.current = annotations;
   const lastRunRef = useRef(0);
+  // La generación tarda: al terminar hay que saber si la imagen sigue abierta.
+  const imageIdRef = useRef(imageId);
+  imageIdRef.current = imageId;
 
   useEffect(() => {
     if (token === 0 || token === lastRunRef.current) return;
@@ -65,6 +68,9 @@ export function useSamAutoGenerate({ projectId, imageId, annotations }: Params) 
           cfg,
           bboxesFromAnnotations(annsRef.current),
         );
+        // Si el usuario cambió de imagen mientras tanto, estos candidatos son
+        // de la anterior y no se muestran sobre la nueva.
+        if (imageIdRef.current !== imageId) return;
         setCandidates(masks);
         toast({
           title: `${masks.length} ${t('sam.panel.candidates')}`,

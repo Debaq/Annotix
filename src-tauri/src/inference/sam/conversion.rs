@@ -3,7 +3,7 @@
 //! Salida `serde_json::Value` con la misma estructura que `AnnotationEntry.data`
 //! consume el frontend:
 //! - `Bbox`    → `{x,y,width,height}`           (top-left, píxeles)
-//! - `Obb`     → `{x,y,width,height,rotation}`  (centro, radianes; minAreaRect)
+//! - `Obb`     → `{x,y,width,height,rotation}`  (centro, grados; minAreaRect)
 //! - `Polygon` → `{points:[{x,y}], closed:true}` (Douglas-Peucker)
 //! - `Mask`    → `{base64png}`                  (RGBA PNG, alpha 255 dentro)
 
@@ -162,7 +162,8 @@ fn mask_to_obb(mask: &GrayImage) -> Result<serde_json::Value, String> {
         "y": cy,
         "width": w,
         "height": h,
-        "rotation": theta,
+        // El canvas (`OBBData`) guarda la rotación en GRADOS.
+        "rotation": theta.to_degrees(),
     }))
 }
 

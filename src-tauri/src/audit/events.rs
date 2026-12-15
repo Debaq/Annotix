@@ -39,6 +39,16 @@ pub const SPLIT_POLICY_CHANGED: &str = "split_policy.changed";
 /// Se exportó la clave del proyecto cifrado. Quien la tenga puede leerlo
 /// entero, así que sacarla es un hecho del proyecto y no una preferencia.
 pub const PROJECT_KEY_EXPORTED: &str = "project_key.exported";
+/// Se activó el cifrado en reposo del proyecto.
+pub const ENCRYPTION_ENABLED: &str = "encryption.enabled";
+/// Se desactivó el cifrado: el proyecto vuelve a disco en claro.
+pub const ENCRYPTION_DISABLED: &str = "encryption.disabled";
+/// Se añadió una frase de paso (ranura) al proyecto.
+pub const SLOT_ADDED: &str = "slot.added";
+/// Se quitó una frase de paso (ranura).
+pub const SLOT_REMOVED: &str = "slot.removed";
+/// Se cambió la frase de paso de una ranura.
+pub const SLOT_CHANGED: &str = "slot.changed";
 /// Declaración del plan de augmentación. Qué se le hizo a las imágenes antes de
 /// entrenar decide qué significan las métricas tanto como el reparto: entra en
 /// la historia del proyecto, no en las preferencias de pantalla.
@@ -68,6 +78,11 @@ pub const EVENT_NAMES: &[&str] = &[
     SPLIT_POLICY_CHANGED,
     AUGMENTATION_PLAN_CHANGED,
     PROJECT_KEY_EXPORTED,
+    ENCRYPTION_ENABLED,
+    ENCRYPTION_DISABLED,
+    SLOT_ADDED,
+    SLOT_REMOVED,
+    SLOT_CHANGED,
     DATA_IMPORTED,
     DATA_EXPORTED,
     TRAINING_STARTED,

@@ -61,5 +61,6 @@
   "emptyFrameNo": "아직 미주석",
   "markedBackground": "배경",
   "unmarkBackground": "해제",
-  "bakeOpenTracks_other": "종료가 표시되지 않은 트랙 {{count}}개"
+  "bakeOpenTracks_other": "종료가 표시되지 않은 트랙 {{count}}개",
+  "confirmDeleteTrack": "트랙이 {{count}}개의 키프레임 및 통합된 박스와 함께 삭제됩니다. 되돌릴 수 없습니다."
 }

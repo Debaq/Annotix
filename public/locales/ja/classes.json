@@ -13,7 +13,7 @@
   "editTitle": "クラス編集",
   "deleteTitle": "クラス削除",
   "deleteQuestion": "このクラスをどうしますか？",
-  "deleteWarning": "このクラスには",
+  "deleteWarning": "保存すると、削除したクラスのラベルがすべて削除されます:\n\n{{list}}\n\nこの操作は元に戻せません。続行しますか?",
   "annotations": "アノテーション",
   "deleteAll": "クラスとアノテーションを削除",
   "name": "名前",
@@ -30,5 +30,7 @@
   "descriptionPlaceholder": "このクラスを説明…",
   "editDescription": "説明",
   "moveDown": "下へ移動",
-  "moveUp": "上へ移動"
+  "moveUp": "上へ移動",
+  "deleteWarningItem": "{{name}}: {{count}} 件のラベル",
+  "saveError": "クラスを保存できませんでした: {{error}}"
 }

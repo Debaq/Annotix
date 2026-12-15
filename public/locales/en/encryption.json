@@ -28,5 +28,6 @@
   "keyWarning": "Anyone holding this key can read the whole project, now and forever. Pass it through a secure channel and keep it as you would the passphrase: it is also the only backup against forgetting it.",
   "disable": "Remove encryption",
   "disableDesc": "Leaves every file in the clear on disk. The passphrase is required even if the project is open.",
-  "disableConfirm": "Decrypt the project"
+  "disableConfirm": "Decrypt the project",
+  "removeSlotPassphrase": "Passphrase of another slot (required to remove one)"
 }

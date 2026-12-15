@@ -1,4 +1,9 @@
-/** Mapeo tipo de proyecto Annotix → tarea YOLO */
+/**
+ * Mapeo tipo de proyecto Annotix → tarea YOLO. Solo orienta la interfaz (qué
+ * presets y modelos enseñar): la tarea con la que se entrena la decide Rust a
+ * partir del tipo de proyecto (`training::backends::resolve_task`) e ignora la
+ * que viaje en la petición.
+ */
 export function projectTypeToTask(projectType: string): string {
   switch (projectType) {
     case 'bbox':

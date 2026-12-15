@@ -668,7 +668,36 @@ impl AppState {
         }
     }
 
+    /// Cancela la extracción en curso del video (si la hay), espera a que su hilo
+    /// termine y devuelve con la reserva TOMADA, de modo que nadie reanude la
+    /// extracción mientras se borra. Quien la llame debe hacer `end_extraction`.
+    /// Sin esto, el hilo seguía confirmando lotes de fotogramas de un video ya
+    /// borrado, que quedaban en project.json sin video y fuera de la galería.
+    fn reservar_tras_cancelar_extraccion(&self, video_id: &str) -> Result<(), String> {
+        let limite = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        loop {
+            if self.begin_extraction(video_id)? {
+                return Ok(());
+            }
+            let _ = self.cancel_extraction(video_id);
+            if std::time::Instant::now() >= limite {
+                return Err(
+                    "La extracción del video no se detuvo a tiempo; reintenta en unos segundos"
+                        .to_string(),
+                );
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+    }
+
     pub fn delete_video(&self, project_id: &str, video_id: &str) -> Result<(), String> {
+        self.reservar_tras_cancelar_extraccion(video_id)?;
+        let r = self.delete_video_reservado(project_id, video_id);
+        self.end_extraction(video_id);
+        r
+    }
+
+    fn delete_video_reservado(&self, project_id: &str, video_id: &str) -> Result<(), String> {
         // Obtener el archivo de video y los IDs de imágenes asociadas antes de eliminar
         let (video_file, image_ids_and_files): (Option<String>, Vec<(String, String)>) = self
             .with_project(project_id, |pf| {
@@ -827,6 +856,24 @@ impl AppState {
                 }
                 None => TrackLookup::NoVideo,
             };
+            // Las cajas consolidadas (bake) de este track viven en los fotogramas
+            // con su `track_id`. Sin track ya no hay quien las regenere ni botón
+            // para limpiarlas, y se exportarían y entrenarían huérfanas: se
+            // retiran aquí, como haría el siguiente bake.
+            if matches!(found, TrackLookup::Found) {
+                for img in pf.images.iter_mut() {
+                    if img.video_id.as_deref() != Some(video_id) {
+                        continue;
+                    }
+                    let antes = img.annotations.len();
+                    img.annotations
+                        .retain(|a| a.track_id.as_deref() != Some(track_id));
+                    if img.annotations.len() != antes && img.annotations.is_empty() {
+                        img.status = "pending".to_string();
+                        img.annotated = None;
+                    }
+                }
+            }
             pf.updated = now;
             found
         })?;
@@ -1060,5 +1107,83 @@ impl AppState {
         } else {
             Err(keyframe_not_found(frame_index))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests_borrado {
+    use crate::store::state::AppState;
+    use std::sync::Arc;
+    use tempfile::TempDir;
+
+    /// Borrar un video con extracción en curso la cancela y espera a que el hilo
+    /// termine; antes `delete_video` ni miraba la extracción.
+    #[test]
+    fn borrar_un_video_cancela_y_espera_su_extraccion() {
+        let tmp = TempDir::new().unwrap();
+        let proyectos = tmp.path().join("proyectos");
+        std::fs::create_dir_all(&proyectos).unwrap();
+        let state = Arc::new(AppState::with_data_dir(tmp.path().join("data")).unwrap());
+        state.config.lock().unwrap().projects_dir = Some(proyectos);
+        let pid = state.create_project("p", "detection", &[], None).unwrap();
+
+        assert!(state.begin_extraction("v1").unwrap());
+        // Hilo que imita al extractor: termina cuando ve la cancelación.
+        let st = Arc::clone(&state);
+        let h = std::thread::spawn(move || {
+            let mut visto = false;
+            for _ in 0..400 {
+                if st.is_extraction_cancelled("v1") {
+                    visto = true;
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            st.end_extraction("v1");
+            visto
+        });
+
+        state.delete_video(&pid, "v1").unwrap();
+        assert!(h.join().unwrap(), "delete_video no pidió cancelar la extracción");
+        // La reserva se liberó al terminar el borrado.
+        assert!(state.begin_extraction("v1").unwrap());
+    }
+
+    /// Borrar un track retira sus cajas consolidadas y deja pendiente el
+    /// fotograma que se quedó sin etiquetas; las de otros orígenes se conservan.
+    #[test]
+    fn borrar_un_track_retira_sus_cajas_consolidadas() {
+        let tmp = TempDir::new().unwrap();
+        let proyectos = tmp.path().join("proyectos");
+        std::fs::create_dir_all(&proyectos).unwrap();
+        let state = AppState::with_data_dir(tmp.path().join("data")).unwrap();
+        state.config.lock().unwrap().projects_dir = Some(proyectos);
+        let pid = state.create_project("p", "detection", &[], None).unwrap();
+        let mk = |id: &str, tr: Option<&str>| -> crate::store::project_file::AnnotationEntry {
+            serde_json::from_value(serde_json::json!({"id":id,"type":"bbox","classId":0,
+                "trackId":tr,"data":{"x":1.0,"y":1.0,"width":2.0,"height":2.0}})).unwrap()
+        };
+        state.with_project_mut(&pid, |pf| {
+            pf.videos.push(serde_json::from_value(serde_json::json!({
+                "id":"v","name":"v","file":"v.mp4","fpsExtraction":1.0,"totalFrames":2,
+                "durationMs":1000,"width":10,"height":10,"uploaded":1.0,"status":"done",
+                "tracks":[{"id":"t","classId":0,"label":null,"enabled":true,"keyframes":[]}]})).unwrap());
+            for (k, anns) in [(0, vec![mk("a", Some("t"))]), (1, vec![mk("b", Some("t")), mk("c", None)])] {
+                let mut e: crate::store::project_file::ImageEntry = serde_json::from_value(serde_json::json!({
+                    "id":format!("i{k}"),"name":"f","file":"f.jpg","width":10,"height":10,
+                    "uploaded":1.0,"status":"annotated","videoId":"v","frameIndex":k})).unwrap();
+                e.annotations = anns;
+                pf.images.push(e);
+            }
+        }).unwrap();
+
+        state.delete_track(&pid, "v", "t").unwrap();
+
+        state.with_project(&pid, |pf| {
+            assert!(pf.images[0].annotations.is_empty());
+            assert_eq!(pf.images[0].status, "pending");
+            assert_eq!(pf.images[1].annotations.len(), 1);
+            assert_eq!(pf.images[1].annotations[0].id, "c");
+        }).unwrap();
     }
 }

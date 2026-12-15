@@ -73,6 +73,7 @@ chacha20poly1305 = "0.10"
 # memoria liberada.
 argon2 = "0.5"
 hkdf = "0.12"
+unicode-normalization = "0.1"
 zeroize = { version = "1", features = ["zeroize_derive"] }
 # Modo estudio: cadena de hash del registro. Ambas ya estaban en el árbol de
 # dependencias (transitivas de jsonwebtoken/ort), no agregan compilación nueva.

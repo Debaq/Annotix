@@ -80,7 +80,13 @@ impl AppState {
     ) -> Result<TabularDataEntry, String> {
         let tabular_dir = self.project_tabular_dir(project_id)?;
         let entry_id = uuid::Uuid::new_v4().to_string();
-        let file_name = format!("{}_{}.csv", &entry_id[..8], name.replace(" ", "_"));
+        // El nombre lo teclea el usuario: sin separadores ni `..` en la ruta.
+        let limpio: String = name
+            .chars()
+            .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+            .take(80)
+            .collect();
+        let file_name = format!("{}_{}.csv", &entry_id[..8], limpio);
         let dest = tabular_dir.join(&file_name);
 
         // Create CSV with only headers
@@ -145,17 +151,27 @@ impl AppState {
 
         let dest = tabular_dir.join(&file_name);
 
-        // Rewrite CSV
-        let mut wtr = csv::Writer::from_path(&dest)
-            .map_err(|e| format!("Error abriendo archivo CSV: {}", e))?;
-        wtr.write_record(&headers)
-            .map_err(|e| format!("Error escribiendo headers: {}", e))?;
-        for row in rows {
-            wtr.write_record(&row)
-                .map_err(|e| format!("Error escribiendo fila: {}", e))?;
+        // Se escribe a un temporal y se renombra: si falla a mitad (disco lleno,
+        // fila con otro número de columnas) el CSV original queda intacto.
+        let tmp = tabular_dir.join(format!("{}.tmp", file_name));
+        let escrito = (|| -> Result<(), String> {
+            let mut wtr = csv::Writer::from_path(&tmp)
+                .map_err(|e| format!("Error abriendo archivo CSV: {}", e))?;
+            wtr.write_record(&headers)
+                .map_err(|e| format!("Error escribiendo headers: {}", e))?;
+            for row in &rows {
+                wtr.write_record(row)
+                    .map_err(|e| format!("Error escribiendo fila: {}", e))?;
+            }
+            wtr.flush()
+                .map_err(|e| format!("Error finalizando archivo: {}", e))
+        })();
+        if let Err(e) = escrito {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e);
         }
-        wtr.flush()
-            .map_err(|e| format!("Error finalizando archivo: {}", e))?;
+        std::fs::rename(&tmp, &dest)
+            .map_err(|e| format!("Error reemplazando el CSV: {}", e))?;
 
         // Re-parse to update metadata
         let (columns, row_count) = parse_csv_columns(&dest)?;

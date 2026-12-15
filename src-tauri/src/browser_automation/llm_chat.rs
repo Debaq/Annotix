@@ -201,25 +201,21 @@ impl LlmChatRunner {
         let prompt = "Hello, I'm using Annotix for ML dataset annotation. Can you help me?";
 
         // Escribir el prompt usando JavaScript para manejar textareas React
-        let escaped_prompt = prompt
-            .replace('\\', "\\\\")
-            .replace('\'', "\\'")
-            .replace('\n', "\\n");
         let js = format!(
             r#"
             (function() {{
-                const el = document.querySelector('{}');
+                const el = document.querySelector({});
                 if (!el) return 'not_found';
                 const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
                     window.HTMLTextAreaElement.prototype, 'value'
                 ).set;
-                nativeInputValueSetter.call(el, '{}');
+                nativeInputValueSetter.call(el, {});
                 el.dispatchEvent(new Event('input', {{ bubbles: true }}));
                 return 'ok';
             }})()
             "#,
-            chat_input.css.replace('\'', "\\'"),
-            escaped_prompt
+            js_str(&chat_input.css),
+            js_str(prompt)
         );
 
         tab.evaluate(&js, false)
@@ -237,11 +233,11 @@ impl LlmChatRunner {
                     // Fallback: enviar con Enter
                     let enter_js = format!(
                         r#"
-                        document.querySelector('{}').dispatchEvent(
+                        document.querySelector({}).dispatchEvent(
                             new KeyboardEvent('keydown', {{ key: 'Enter', code: 'Enter', bubbles: true }})
                         );
                         "#,
-                        chat_input.css.replace('\'', "\\'")
+                        js_str(&chat_input.css)
                     );
                     tab.evaluate(&enter_js, false)
                         .map_err(|e| format!("Error enviando con Enter: {}", e))?;
@@ -309,19 +305,15 @@ impl LlmChatRunner {
             let js = format!(
                 r#"
                 (function() {{
-                    const el = document.querySelector('{}');
+                    const el = document.querySelector({});
                     if (el) return el.innerText;
-                    const fallback = document.querySelector('{}');
+                    const fallback = document.querySelector({});
                     if (fallback) return fallback.innerText;
                     return '';
                 }})()
                 "#,
-                selector.css.replace('\'', "\\'"),
-                selector
-                    .fallback
-                    .as_deref()
-                    .unwrap_or("")
-                    .replace('\'', "\\'")
+                js_str(&selector.css),
+                js_str(selector.fallback.as_deref().unwrap_or(""))
             );
 
             tab.evaluate(&js, false)
@@ -361,5 +353,29 @@ impl LlmChatRunner {
 
         self.result = Some(AutomationResult::LlmResponse { text: response });
         Ok(true)
+    }
+}
+
+
+/// Literal de cadena JavaScript seguro. Escapar solo `'` dejaba pasar `\` y
+/// saltos de línea: un selector del TOML podía romper la cadena e inyectar JS en
+/// la página del proveedor, donde vive la sesión del usuario. JSON es JS válido.
+pub(crate) fn js_str(s: &str) -> String {
+    serde_json::to_string(s).unwrap_or_else(|_| "\"\"".to_string())
+}
+
+#[cfg(test)]
+mod js_tests {
+    use super::js_str;
+
+    #[test]
+    fn el_selector_no_rompe_la_cadena() {
+        let malo = "x\\'); alert(1); ('";
+        let lit = js_str(malo);
+        assert!(lit.starts_with('"') && lit.ends_with('"'));
+        // La barra invertida queda escapada: no puede comerse la comilla de cierre.
+        assert!(lit.contains("\\\\"));
+        assert_eq!(serde_json::from_str::<String>(&lit).unwrap(), malo);
+        assert!(!js_str("a\nb").contains('\n'));
     }
 }

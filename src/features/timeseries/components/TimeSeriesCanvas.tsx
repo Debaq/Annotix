@@ -303,7 +303,7 @@ export function TimeSeriesCanvas() {
         startDrawing(timestamp, dataY);
       } else {
         // Finish annotation (for range tool)
-        finishDrawing(activeClassId || undefined);
+        finishDrawing(activeClassId ?? undefined);
       }
     },
     onHover: (event, elements, chart) => {

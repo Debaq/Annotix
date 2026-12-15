@@ -149,3 +149,17 @@ fn el_avance_cuenta_lo_que_queda() {
     assert_eq!(avance.hechos + avance.saltados, avance.total);
     sesion::bloquear(tmp.path());
 }
+
+#[cfg(unix)]
+#[test]
+fn una_carpeta_enlazada_hacia_fuera_no_se_cifra() {
+    let tmp = proyecto();
+    let fuera = tempfile::tempdir().unwrap();
+    std::fs::write(fuera.path().join("ajeno.txt"), b"no tocar").unwrap();
+    std::os::unix::fs::symlink(fuera.path(), tmp.path().join("enlace")).unwrap();
+    let lista = archivos(tmp.path());
+    assert!(
+        !lista.iter().any(|p| p.ends_with("ajeno.txt")),
+        "el recorrido siguió un symlink: {lista:?}"
+    );
+}

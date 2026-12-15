@@ -18,6 +18,13 @@ export function useCurrentProject() {
     ['db:projects-changed']
   );
 
+  // Si las clases cambiaron (renumeradas, borradas) el filtro de clases guardado
+  // ya no apunta a lo mismo: se descarta.
+  const syncProjectClasses = useUIStore((s) => s.syncProjectClasses);
+  useEffect(() => {
+    if (project?.id) syncProjectClasses(project.id, project.classes);
+  }, [project, syncProjectClasses]);
+
   // Modo estudio: el proyecto abierto fija `project_kind` y `modality` para el
   // resto de los eventos. `project.open` se emite una vez por proyecto.
   const openedRef = useRef<string | null>(null);

@@ -36,5 +36,7 @@
   "expand": "展开图库 (G)",
   "hide": "隐藏图库",
   "show": "显示图库 (G)",
-  "toggleMode": "紧凑图库 (G)"
+  "toggleMode": "紧凑图库 (G)",
+  "uploadFailed": "有 {{failed}} 张图片无法上传(已添加 {{ok}} 张)",
+  "uploadFailedAll": "项目已创建,但无法上传初始图片"
 }

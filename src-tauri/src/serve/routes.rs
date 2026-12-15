@@ -329,6 +329,36 @@ async fn get_image_file(
     ))
 }
 
+/// Ruta de la miniatura de una imagen, solo si el id es un nombre simple.
+pub(crate) fn ruta_miniatura(project_dir: &std::path::Path, image_id: &str) -> Option<std::path::PathBuf> {
+    let simple = !image_id.is_empty()
+        && image_id.len() <= 128
+        && image_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    simple.then(|| project_dir.join("thumbnails").join(format!("{}.jpg", image_id)))
+}
+
+#[cfg(test)]
+mod seguridad_tests {
+    use super::ruta_miniatura;
+    use std::path::Path;
+
+    #[test]
+    fn el_id_de_miniatura_no_puede_salir_de_thumbnails() {
+        let d = Path::new("/p");
+        assert!(ruta_miniatura(d, "../../etc/x").is_none());
+        assert!(ruta_miniatura(d, "a/b").is_none());
+        assert!(ruta_miniatura(d, "..").is_none());
+        assert!(ruta_miniatura(d, "").is_none());
+        assert!(ruta_miniatura(d, "a\\b").is_none());
+        assert_eq!(
+            ruta_miniatura(d, "1b4e28ba-2fa1-11d2").unwrap(),
+            Path::new("/p/thumbnails/1b4e28ba-2fa1-11d2.jpg")
+        );
+    }
+}
+
 // ─── GET /api/projects/{project_id}/images/{image_id}/thumbnail ─────────────
 
 async fn get_image_thumbnail(
@@ -340,9 +370,10 @@ async fn get_image_thumbnail(
         .app_state()
         .project_dir(&project_id)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    let thumb_path = project_dir
-        .join("thumbnails")
-        .join(format!("{}.jpg", image_id));
+    // `image_id` viene de la URL y axum decodifica `%2F`: sin validarlo, un id
+    // `../../x` sacaba la lectura de `thumbnails/` (cualquier `*.jpg` legible).
+    let thumb_path = ruta_miniatura(&project_dir, &image_id)
+        .ok_or((StatusCode::BAD_REQUEST, "Identificador de imagen inválido".to_string()))?;
 
     if thumb_path.exists() {
         let bytes = crate::store::io::leer_ruta(&thumb_path)

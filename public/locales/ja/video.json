@@ -61,5 +61,6 @@
   "emptyFrameNo": "未アノテーション",
   "markedBackground": "背景",
   "unmarkBackground": "解除",
-  "bakeOpenTracks_other": "終了が設定されていないトラックが {{count}} 件"
+  "bakeOpenTracks_other": "終了が設定されていないトラックが {{count}} 件",
+  "confirmDeleteTrack": "トラックを {{count}} 個のキーフレームと統合済みのボックスごと削除します。元に戻せません。"
 }

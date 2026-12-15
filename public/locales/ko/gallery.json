@@ -36,5 +36,7 @@
   "expand": "갤러리 확장 (G)",
   "hide": "갤러리 숨기기",
   "show": "갤러리 표시 (G)",
-  "toggleMode": "간략 갤러리 (G)"
+  "toggleMode": "간략 갤러리 (G)",
+  "uploadFailed": "이미지 {{failed}}개를 업로드하지 못했습니다({{ok}}개는 추가됨)",
+  "uploadFailedAll": "프로젝트는 생성되었지만 초기 이미지를 업로드하지 못했습니다"
 }

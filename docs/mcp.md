@@ -49,7 +49,7 @@ Copia `.mcp.json.example` a `.mcp.json` (o `claude mcp add`) y ajusta las rutas:
 | `conflicts_list(project)` | Cola de desacuerdos. |
 | `export(project, format=coco\|yolo, only=adjudicated\|all, include_audit)` | Zip con la capa consolidada; con `include_audit` añade `audit.jsonl`. |
 | `audit_read(project, since)` / `audit_verify(project)` | Lee (desde un `seq` o fecha ISO) y verifica la cadena de hash. |
-| `project_delete`, `images_delete`, `session_close` | **Destructivas**: exigen `confirm=true`. |
+| `project_delete`, `images_delete`, `session_close` | **Destructivas**: exigen `confirm=true` **y** que el servidor se haya arrancado con `ANNOTIX_MCP_ALLOW_DESTRUCTIVE=1`. El `confirm` lo escribe el propio agente, así que por sí solo no es una confirmación; la variable la pone la persona al registrar el servidor. |
 
 `project` acepta el id o el nombre exacto.
 

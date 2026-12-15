@@ -9,8 +9,12 @@ pub fn detect(archive: &mut ZipArchive<std::fs::File>) -> Result<DetectionResult
         .collect();
     let lower_files: Vec<String> = file_names.iter().map(|f| f.to_lowercase()).collect();
 
-    // YOLO: classes.txt + data.yaml + labels/
-    if has_file(&lower_files, "classes.txt") && has_file(&lower_files, "data.yaml") {
+    // YOLO: classes.txt o data.yaml, más etiquetas .txt en una carpeta labels/.
+    // Un dataset de ultralytics no trae classes.txt: los nombres van en data.yaml.
+    if has_file(&lower_files, "classes.txt")
+        || has_file(&lower_files, "data.yaml")
+        || has_file(&lower_files, "data.yml")
+    {
         if let Some(result) = detect_yolo(archive, &lower_files) {
             return Ok(result);
         }
@@ -100,25 +104,33 @@ fn detect_yolo(
     archive: &mut ZipArchive<std::fs::File>,
     files: &[String],
 ) -> Option<DetectionResult> {
-    let content = read_file_text(archive, "classes.txt")?;
-    let class_count = content
-        .trim()
-        .lines()
-        .filter(|l| !l.trim().is_empty())
-        .count();
+    let yaml = read_file_text(archive, "data.yaml")
+        .or_else(|| read_file_text(archive, "data.yml"))
+        .map(|c| super::yolo::parse_data_yaml(&c))
+        .unwrap_or_default();
+    let class_count = read_file_text(archive, "classes.txt")
+        .map(|c| c.lines().filter(|l| !l.trim().is_empty()).count())
+        .filter(|n| *n > 0)
+        .or(Some(yaml.names.len()).filter(|n| *n > 0))?;
 
-    // Check if segmentation by looking at a label file
+    // Etiquetas en `labels/`, `labels/train/` o `train/labels/`.
     let txt_files: Vec<&String> = files
         .iter()
-        .filter(|f| f.starts_with("labels/") && f.ends_with(".txt"))
+        .filter(|f| f.ends_with(".txt") && f.split('/').any(|p| p == "labels"))
         .collect();
-
     if txt_files.is_empty() {
         return None;
     }
 
-    let label_content = read_file_text(archive, txt_files[0])?;
-    let is_segmentation = detect_segmentation_format(&label_content);
+    // Una muestra amplia: decidir por el primer archivo fallaba cuando era un
+    // fondo vacío y el resto eran polígonos.
+    let muestra: Vec<String> = txt_files
+        .iter()
+        .take(200)
+        .filter_map(|f| read_file_text(archive, f))
+        .collect();
+    let forma = super::yolo::deducir_forma(&yaml, muestra.iter().flat_map(|c| c.lines()));
+    let is_segmentation = forma == super::yolo::Forma::Poligono;
 
     Some(DetectionResult {
         format: if is_segmentation {
@@ -126,11 +138,7 @@ fn detect_yolo(
         } else {
             "yolo-detection".to_string()
         },
-        project_type: if is_segmentation {
-            "polygon".to_string()
-        } else {
-            "bbox".to_string()
-        },
+        project_type: forma.project_type().to_string(),
         confidence: 0.95,
         class_count: Some(class_count),
     })
@@ -331,19 +339,6 @@ fn detect_folders_by_class(files: &[String]) -> Option<DetectionResult> {
     } else {
         None
     }
-}
-
-fn detect_segmentation_format(content: &str) -> bool {
-    for line in content.trim().lines() {
-        let parts: Vec<&str> = line.split_whitespace().collect();
-        if parts.len() > 5 {
-            let coord_count = parts.len() - 1;
-            if coord_count.is_multiple_of(2) && coord_count >= 6 {
-                return true;
-            }
-        }
-    }
-    false
 }
 
 fn normalize_project_type(t: &str) -> String {

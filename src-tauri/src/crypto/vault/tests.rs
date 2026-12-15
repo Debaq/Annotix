@@ -140,3 +140,26 @@ fn la_clave_no_se_imprime_en_un_log() {
     let (_, clave) = Vault::crear(FRASE, "Nicolás").unwrap();
     assert_eq!(format!("{clave:?}"), "ClaveProyecto(…)");
 }
+
+#[test]
+fn un_vault_con_parametros_kdf_desorbitados_se_rechaza_sin_reservar_memoria() {
+    let (mut vault, _) = Vault::crear(FRASE, "x").unwrap();
+    vault.kdf_params.m = u32::MAX;
+    assert!(vault.abrir(FRASE).is_err());
+    let e = vault.derivar(FRASE, &[0u8; 16]).unwrap_err();
+    assert!(e.contains("fuera de rango"), "{e}");
+    vault.kdf_params.m = 8 * 1024;
+    vault.kdf_params.t = 0;
+    assert!(vault.derivar(FRASE, &[0u8; 16]).unwrap_err().contains("fuera de rango"));
+}
+
+#[test]
+fn la_frase_se_normaliza_a_nfc_al_crear_y_abre_con_cualquier_composicion() {
+    // «é» precompuesta (NFC) frente a «e» + acento combinante (NFD).
+    let nfc = "contrase\u{f1}a-caf\u{e9}-muy-larga";
+    let nfd = "contrasen\u{303}a-cafe\u{301}-muy-larga";
+    assert_ne!(nfc, nfd);
+    let (vault, clave) = Vault::crear(nfd, "x").unwrap();
+    assert_eq!(vault.abrir(nfc).unwrap().bytes(), clave.bytes());
+    assert_eq!(vault.abrir(nfd).unwrap().bytes(), clave.bytes());
+}

@@ -72,12 +72,18 @@ impl InferenceProcessManager {
             }
         }
 
-        // ONNX aún no soporta preprocess nativo
+        // La ruta ONNX nativa no aplica CLAHE ni el recorte de fondo de ojo. Un
+        // modelo entrenado con ellos da resultados degradados sobre la imagen
+        // cruda, y antes eso solo dejaba una línea en el log: el usuario veía
+        // detecciones peores sin saber por qué. Mejor no ejecutar.
         if model_info.format == "onnx" {
             if let Some(ref p) = config.preprocess {
                 if p.clahe || p.fundus_crop {
-                    log::warn!(
-                        "[Inference] preprocess CLAHE/fundus ignorado: modelo ONNX aún no lo soporta nativamente"
+                    return Err(
+                        "Este modelo se entrenó con preprocesado (CLAHE o recorte de fondo de ojo) \
+                         y la inferencia ONNX no lo aplica todavía. Usa la versión .pt del modelo, \
+                         que sí lo aplica."
+                            .to_string(),
                     );
                 }
             }
@@ -526,11 +532,20 @@ fn handle_python_event(
 
                             let class_id = project_class_id?;
 
+                            let mut data = p["data"].clone();
+                            let mut annotation_type = super::infer_annotation_type(&data);
+                            // Clasificación: la etiqueta es el id de clase del
+                            // proyecto, que solo se conoce aquí.
+                            if annotation_type == "classification" {
+                                data = serde_json::json!({ "labels": [class_id] });
+                                annotation_type = tipo_clasificacion(app, project_id);
+                            }
+
                             Some(AnnotationEntry {
                                 id: uuid::Uuid::new_v4().to_string(),
-                                annotation_type: super::infer_annotation_type(&p["data"]),
+                                annotation_type,
                                 class_id,
-                                data: p["data"].clone(),
+                                data,
                                 source: "ai".to_string(),
                                 confidence: Some(confidence),
                                 model_class_name: Some(class_name),
@@ -733,6 +748,158 @@ fn persist_mapping(
     }
 }
 
+/// Umbral de confianza a partir del cual un keypoint se da por visible. Es el
+/// que usa ultralytics al dibujar poses.
+const KPT_VISIBLE: f64 = 0.5;
+
+/// Nombres de los 17 puntos de COCO, que es el esqueleto de los modelos de pose
+/// de ultralytics. Con otro número de puntos se usan nombres genéricos.
+const COCO17: [&str; 17] = [
+    "nose", "left_eye", "right_eye", "left_ear", "right_ear", "left_shoulder",
+    "right_shoulder", "left_elbow", "right_elbow", "left_wrist", "right_wrist",
+    "left_hip", "right_hip", "left_knee", "right_knee", "left_ankle", "right_ankle",
+];
+
+/// Tipo y `data` de la anotación que corresponde a una detección, en el
+/// esquema que lee el canvas (`src/lib/db.ts`):
+///
+/// - `bbox`: esquina superior izquierda + tamaño, en píxeles.
+/// - `obb`: **centro** + tamaño + `rotation` en **grados**. Antes salía la
+///   esquina de la caja sin rotar y un `angle` en radianes que el canvas no lee:
+///   la caja se dibujaba desplazada y sin girar.
+/// - `keypoints`: `points: [{x, y, visible, name}]` + `skeletonType`. Antes salía
+///   un `keypoints: [{x, y, confidence}]` que el canvas no sabe pintar.
+/// - `polygon`: `points: [{x, y}]`.
+pub(crate) fn detection_data(
+    det: &super::ort_runner::Detection,
+    img_w: f64,
+    img_h: f64,
+) -> (String, serde_json::Value) {
+    let px = det.x * img_w;
+    let py = det.y * img_h;
+    let pw = det.width * img_w;
+    let ph = det.height * img_h;
+
+    if let Some(ref polygon) = det.polygon {
+        let points: Vec<serde_json::Value> = polygon
+            .iter()
+            .map(|(pt_x, pt_y)| serde_json::json!({"x": pt_x * img_w, "y": pt_y * img_h}))
+            .collect();
+        return (
+            "polygon".to_string(),
+            serde_json::json!({"points": points, "closed": true}),
+        );
+    }
+    if let Some(angle) = det.angle {
+        return (
+            "obb".to_string(),
+            serde_json::json!({
+                "x": px + pw / 2.0,
+                "y": py + ph / 2.0,
+                "width": pw,
+                "height": ph,
+                "rotation": angle.to_degrees().rem_euclid(360.0),
+            }),
+        );
+    }
+    if let Some(ref keypoints) = det.keypoints {
+        let coco = keypoints.len() == COCO17.len();
+        let points: Vec<serde_json::Value> = keypoints
+            .iter()
+            .enumerate()
+            .map(|(i, kp)| {
+                serde_json::json!({
+                    "x": kp.x * img_w,
+                    "y": kp.y * img_h,
+                    "visible": kp.confidence >= KPT_VISIBLE,
+                    "name": if coco { COCO17[i].to_string() } else { format!("point_{}", i) },
+                    "confidence": kp.confidence,
+                })
+            })
+            .collect();
+        let skeleton = match keypoints.len() {
+            17 => "coco-17",
+            33 => "mediapipe-33",
+            21 => "mediapipe-hand-21",
+            _ => "custom",
+        };
+        return (
+            "keypoints".to_string(),
+            serde_json::json!({
+                "points": points,
+                "skeletonType": skeleton,
+                "x": px, "y": py, "width": pw, "height": ph,
+            }),
+        );
+    }
+    (
+        "bbox".to_string(),
+        serde_json::json!({"x": px, "y": py, "width": pw, "height": ph}),
+    )
+}
+
+/// ¿Es una propuesta del modelo que nadie ha revisado todavía?
+///
+/// Solo estas se reemplazan al relanzar la inferencia. Una etiqueta aceptada o
+/// corregida ya es trabajo del usuario aunque conserve `source: "ai"` como
+/// procedencia: antes se borraban todas las `ai`, y volver a lanzar el modelo
+/// sobre una imagen revisada tiraba la revisión.
+pub(crate) fn es_propuesta_sin_revisar(a: &AnnotationEntry) -> bool {
+    a.source == "ai" && matches!(a.review.as_deref(), None | Some("unreviewed"))
+}
+
+fn iou_cajas(a: &serde_json::Value, b: &serde_json::Value) -> f64 {
+    let caja = |v: &serde_json::Value| -> Option<(f64, f64, f64, f64)> {
+        Some((
+            v.get("x")?.as_f64()?,
+            v.get("y")?.as_f64()?,
+            v.get("width")?.as_f64()?,
+            v.get("height")?.as_f64()?,
+        ))
+    };
+    let (Some(a), Some(b)) = (caja(a), caja(b)) else {
+        return 0.0;
+    };
+    let ix = (a.0 + a.2).min(b.0 + b.2) - a.0.max(b.0);
+    let iy = (a.1 + a.3).min(b.1 + b.3) - a.1.max(b.1);
+    if ix <= 0.0 || iy <= 0.0 {
+        return 0.0;
+    }
+    let inter = ix * iy;
+    let union = a.2 * a.3 + b.2 * b.3 - inter;
+    if union <= 0.0 {
+        0.0
+    } else {
+        inter / union
+    }
+}
+
+/// Sustituye en `existentes` las propuestas sin revisar por `nuevas`.
+///
+/// Las etiquetas ya revisadas (y las manuales) se conservan, y una propuesta
+/// nueva que coincide con una de ellas —misma clase, mismo tipo y cajas casi
+/// idénticas— no se añade: sería volver a proponer lo que el usuario ya aceptó.
+pub(crate) fn reemplazar_propuestas(
+    existentes: &mut Vec<AnnotationEntry>,
+    nuevas: Vec<AnnotationEntry>,
+) {
+    existentes.retain(|a| !es_propuesta_sin_revisar(a));
+    let conservadas = existentes.len();
+    for nueva in nuevas {
+        let repetida = existentes[..conservadas].iter().any(|vieja| {
+            vieja.class_id == nueva.class_id
+                && vieja.annotation_type == nueva.annotation_type
+                && (matches!(
+                    nueva.annotation_type.as_str(),
+                    "classification" | "multi-label-classification"
+                ) || iou_cajas(&vieja.data, &nueva.data) > 0.9)
+        });
+        if !repetida {
+            existentes.push(nueva);
+        }
+    }
+}
+
 /// Convierte detecciones ONNX a AnnotationEntry, determinando el tipo según los campos.
 /// Las coordenadas se denormalizan de (0..1) a píxeles absolutos para compatibilidad
 /// con el sistema de anotaciones del canvas.
@@ -771,47 +938,7 @@ fn detections_to_annotations(
                     }
                 };
 
-            // Denormalizar coordenadas a píxeles absolutos
-            let px = det.x * img_w;
-            let py = det.y * img_h;
-            let pw = det.width * img_w;
-            let ph = det.height * img_h;
-
-            let mut data = serde_json::json!({
-                "x": px,
-                "y": py,
-                "width": pw,
-                "height": ph,
-            });
-
-            let annotation_type;
-
-            if let Some(ref polygon) = det.polygon {
-                annotation_type = "polygon".to_string();
-                let points: Vec<serde_json::Value> = polygon
-                    .iter()
-                    .map(|(pt_x, pt_y)| serde_json::json!({"x": pt_x * img_w, "y": pt_y * img_h}))
-                    .collect();
-                data["points"] = serde_json::Value::Array(points);
-            } else if let Some(angle) = det.angle {
-                annotation_type = "obb".to_string();
-                data["angle"] = serde_json::json!(angle);
-            } else if let Some(ref keypoints) = det.keypoints {
-                annotation_type = "keypoints".to_string();
-                let kpts: Vec<serde_json::Value> = keypoints
-                    .iter()
-                    .map(|kp| {
-                        serde_json::json!({
-                            "x": kp.x * img_w,
-                            "y": kp.y * img_h,
-                            "confidence": kp.confidence,
-                        })
-                    })
-                    .collect();
-                data["keypoints"] = serde_json::Value::Array(kpts);
-            } else {
-                annotation_type = "bbox".to_string();
-            }
+            let (annotation_type, data) = detection_data(det, img_w, img_h);
 
             Some(AnnotationEntry {
                 id: uuid::Uuid::new_v4().to_string(),
@@ -850,6 +977,20 @@ fn detections_to_annotations(
     result
 }
 
+/// Tipo de anotación de clasificación que usa el proyecto.
+fn tipo_clasificacion(app: &AppHandle, project_id: &str) -> String {
+    use tauri::Manager;
+    let tipo = app
+        .state::<AppState>()
+        .with_project(project_id, |pf| pf.project_type.clone())
+        .unwrap_or_default();
+    if tipo == "multi-label-classification" {
+        tipo
+    } else {
+        "classification".to_string()
+    }
+}
+
 /// Convierte clasificaciones ONNX a AnnotationEntry
 fn classifications_to_annotations(
     classifications: &[super::ort_runner::Classification],
@@ -873,14 +1014,12 @@ fn classifications_to_annotations(
     match class_id {
         Some(id) => vec![AnnotationEntry {
             id: uuid::Uuid::new_v4().to_string(),
-            annotation_type: "bbox".to_string(),
+            // Una clasificación es una etiqueta de imagen, no una caja. Antes
+            // salía como un `bbox` de 1 px en la esquina, que el panel de
+            // clasificación no lee y que exportaba una caja falsa.
+            annotation_type: tipo_clasificacion(app, project_id),
             class_id: id,
-            data: serde_json::json!({
-                "x": 0.0,
-                "y": 0.0,
-                "width": 1.0,
-                "height": 1.0,
-            }),
+            data: serde_json::json!({ "labels": [id] }),
             source: "ai".to_string(),
             confidence: Some(top.confidence),
             model_class_name: Some(class_name),
@@ -922,8 +1061,7 @@ fn flush_ai_annotations_batch(
         }
         for img in pf.images.iter_mut() {
             if let Some(new_anns) = by_id.remove(&img.id) {
-                img.annotations.retain(|a| a.source != "ai");
-                img.annotations.extend(new_anns);
+                reemplazar_propuestas(&mut img.annotations, new_anns);
                 if !img.annotations.is_empty() {
                     img.status = "annotated".to_string();
                 }
@@ -939,7 +1077,7 @@ fn flush_ai_annotations_batch(
     );
 }
 
-/// Borra anotaciones AI previas de la imagen y agrega las nuevas
+/// Sustituye las propuestas sin revisar de la imagen por las nuevas
 fn save_ai_annotations(
     app: &AppHandle,
     project_id: &str,
@@ -950,10 +1088,8 @@ fn save_ai_annotations(
     let state = app.state::<AppState>();
     let _ = state.with_project_mut(project_id, |pf| {
         if let Some(img) = pf.images.iter_mut().find(|i| i.id == image_id) {
-            // Eliminar anotaciones AI previas
-            img.annotations.retain(|a| a.source != "ai");
-            // Agregar nuevas
-            img.annotations.extend(annotations);
+            // Solo se sustituyen las propuestas que nadie ha revisado.
+            reemplazar_propuestas(&mut img.annotations, annotations);
             // Actualizar status
             if !img.annotations.is_empty() {
                 img.status = "annotated".to_string();
@@ -968,4 +1104,89 @@ fn save_ai_annotations(
             "action": "updated",
         }),
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::inference::ort_runner::{Detection, Keypoint};
+
+    fn det() -> Detection {
+        Detection {
+            class_id: 0,
+            confidence: 0.9,
+            x: 0.25,
+            y: 0.25,
+            width: 0.5,
+            height: 0.5,
+            angle: None,
+            keypoints: None,
+            polygon: None,
+        }
+    }
+
+    #[test]
+    fn obb_sale_con_centro_y_grados() {
+        let mut d = det();
+        d.angle = Some(std::f64::consts::FRAC_PI_4);
+        let (tipo, data) = detection_data(&d, 200.0, 100.0);
+        assert_eq!(tipo, "obb");
+        // El mismo esquema que lee el exportador (`parse_obb`) y el canvas.
+        let obb = crate::export::parse_obb(&data).expect("esquema OBB");
+        assert_eq!((obb.x, obb.y), (100.0, 50.0));
+        assert_eq!((obb.width, obb.height), (100.0, 50.0));
+        assert!((obb.rotation - 45.0).abs() < 1e-9);
+        assert!(data.get("angle").is_none());
+    }
+
+    #[test]
+    fn pose_sale_como_points_con_visibilidad() {
+        let mut d = det();
+        d.keypoints = Some(vec![
+            Keypoint { x: 0.5, y: 0.5, confidence: 0.9 },
+            Keypoint { x: 0.1, y: 0.2, confidence: 0.1 },
+        ]);
+        let (tipo, data) = detection_data(&d, 200.0, 100.0);
+        assert_eq!(tipo, "keypoints");
+        let kp = crate::export::parse_keypoints(&data).expect("esquema de keypoints");
+        assert_eq!(kp.points.len(), 2);
+        assert_eq!((kp.points[0].x, kp.points[0].y), (100.0, 50.0));
+        assert!(kp.points[0].visible);
+        assert!(!kp.points[1].visible);
+        assert_eq!(data["skeletonType"], "custom");
+        assert!(data.get("keypoints").is_none());
+    }
+
+    fn ann(source: &str, review: Option<&str>, x: f64) -> AnnotationEntry {
+        let mut a = crate::import::create_annotation(
+            0,
+            "bbox",
+            serde_json::json!({"x": x, "y": 0.0, "width": 10.0, "height": 10.0}),
+        );
+        a.source = source.to_string();
+        a.review = review.map(str::to_string);
+        a
+    }
+
+    #[test]
+    fn relanzar_no_borra_lo_revisado() {
+        let mut existentes = vec![
+            ann("user", None, 0.0),
+            ann("ai", Some("unreviewed"), 20.0),
+            ann("ai", Some("accepted"), 40.0),
+            ann("ai", Some("corrected"), 60.0),
+        ];
+        let nuevas = vec![
+            // Coincide con la aceptada: no se vuelve a proponer.
+            ann("ai", Some("unreviewed"), 40.0),
+            ann("ai", Some("unreviewed"), 80.0),
+        ];
+        reemplazar_propuestas(&mut existentes, nuevas);
+        let xs: Vec<f64> = existentes
+            .iter()
+            .map(|a| a.data["x"].as_f64().unwrap())
+            .collect();
+        assert_eq!(xs, [0.0, 40.0, 60.0, 80.0]);
+        assert_eq!(existentes[1].review.as_deref(), Some("accepted"));
+    }
 }

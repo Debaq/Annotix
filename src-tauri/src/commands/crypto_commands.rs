@@ -100,6 +100,11 @@ pub fn activar_cifrado(
     let avance = conversion::cifrar_proyecto(&dir, &clave, |a| {
         let _ = app.emit("crypto:progress", a);
     })?;
+    state.audit(
+        &project_id,
+        crate::audit::events::ENCRYPTION_ENABLED,
+        serde_json::json!({ "n_failures": avance.fallos.len() }),
+    );
     let _ = app.emit("db:projects-changed", ());
     Ok(avance)
 }
@@ -117,6 +122,13 @@ pub fn desactivar_cifrado(
     let vault = Vault::leer(&dir)?.ok_or("Este proyecto no está cifrado")?;
     let clave = vault.abrir(&passphrase)?;
     sesion::desbloquear(&dir, clave.clone());
+    // Antes de descifrar: el registro aún está cifrado y abierto con la clave, y
+    // la constancia entra en la cadena que luego se convierte a claro.
+    state.audit(
+        &project_id,
+        crate::audit::events::ENCRYPTION_DISABLED,
+        serde_json::json!({}),
+    );
 
     let avance = conversion::descifrar_proyecto(&dir, &clave, |a| {
         let _ = app.emit("crypto:progress", a);
@@ -165,17 +177,12 @@ pub fn abrir_proyecto_recordado(
     let Some(clave) = llavero::recordada(&project_id) else {
         return Ok(false);
     };
-    // Se comprueba contra el vault: una clave recordada de un proyecto que
-    // cambió de clave no debe quedarse abriendo nada.
-    let vault = Vault::leer(&dir)?.ok_or("Este proyecto no está cifrado")?;
-    let vale = vault
-        .slots
-        .iter()
-        .any(|_| true)
-        && crate::crypto::archivo::cifrar(&clave, "prueba", b"x")
-            .and_then(|c| crate::crypto::archivo::descifrar(&clave, "prueba", &c))
-            .is_ok();
-    if !vale {
+    // Se comprueba descifrando de verdad el `project.json`: una clave recordada
+    // de un proyecto que cambió de clave (copia restaurada, otro vault) no debe
+    // dejar el proyecto «abierto» con una clave falsa.
+    Vault::leer(&dir)?.ok_or("Este proyecto no está cifrado")?;
+    if !sesion::clave_vale_para(&dir, &clave) {
+        llavero::olvidar(&project_id);
         return Ok(false);
     }
     sesion::desbloquear(&dir, clave);
@@ -212,7 +219,9 @@ pub fn cambiar_frase_cifrado(
     let dir = state.project_dir(&project_id)?;
     let mut vault = Vault::leer(&dir)?.ok_or("Este proyecto no está cifrado")?;
     vault.cambiar_frase(&current, &new)?;
-    vault.escribir(&dir)
+    vault.escribir(&dir)?;
+    state.audit(&project_id, crate::audit::events::SLOT_CHANGED, serde_json::json!({}));
+    Ok(())
 }
 
 /// Añade una frase para otra persona que trabaja el mismo dataset.
@@ -232,6 +241,11 @@ pub fn anadir_frase_cifrado(
     let clave = vault.abrir(&current)?;
     let id = vault.anadir_ranura(&clave, &new, &label)?;
     vault.escribir(&dir)?;
+    state.audit(
+        &project_id,
+        crate::audit::events::SLOT_ADDED,
+        serde_json::json!({ "slot_id": id, "label": label }),
+    );
     Ok(id)
 }
 
@@ -240,11 +254,23 @@ pub fn quitar_frase_cifrado(
     state: State<'_, AppState>,
     project_id: String,
     slot_id: String,
+    passphrase: String,
 ) -> Result<(), String> {
     let dir = state.project_dir(&project_id)?;
     let mut vault = Vault::leer(&dir)?.ok_or("Este proyecto no está cifrado")?;
+    // Quitar la frase de otra persona exige conocer una frase distinta de la
+    // que se quita: tener la UI abierta no basta.
+    if !vault.frase_de_otra_ranura(&passphrase, &slot_id) {
+        return Err("Hace falta la frase de otra ranura del proyecto para quitar esta".into());
+    }
     vault.quitar_ranura(&slot_id)?;
-    vault.escribir(&dir)
+    vault.escribir(&dir)?;
+    state.audit(
+        &project_id,
+        crate::audit::events::SLOT_REMOVED,
+        serde_json::json!({ "slot_id": slot_id }),
+    );
+    Ok(())
 }
 
 /// La clave del proyecto, para dársela a quien comparte el dataset.
@@ -299,8 +325,13 @@ pub fn importar_clave_proyecto(
                 let _ = prueba;
                 return Err("Esa clave no es la de este proyecto".into());
             }
-            vault.anadir_ranura(&clave, &passphrase, &etiqueta)?;
+            let id = vault.anadir_ranura(&clave, &passphrase, &etiqueta)?;
             vault.escribir(&dir)?;
+            state.audit(
+                &project_id,
+                crate::audit::events::SLOT_ADDED,
+                serde_json::json!({ "slot_id": id, "label": etiqueta, "via": "shared_key" }),
+            );
         }
         None => {
             let vault = Vault::para_clave(&clave, &passphrase, &etiqueta)?;
@@ -310,4 +341,35 @@ pub fn importar_clave_proyecto(
     }
     state.evict_from_cache(&project_id);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const A: &str = "frase de paso numero uno";
+    const B: &str = "frase de paso numero dos";
+
+    #[test]
+    fn quitar_una_ranura_exige_la_frase_de_otra() {
+        let (mut v, clave) = Vault::crear(A, "a").unwrap();
+        let id_b = v.anadir_ranura(&clave, B, "b").unwrap();
+        // Quien solo conoce B no puede quitar B; con A sí.
+        assert!(!v.frase_de_otra_ranura(B, &id_b));
+        assert!(v.frase_de_otra_ranura(A, &id_b));
+        assert!(!v.frase_de_otra_ranura("inventada larga", &id_b));
+    }
+
+    #[test]
+    fn el_front_no_usa_comandos_de_fs_genericos_ni_permisos_destructivos() {
+        let raiz = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let lib = std::fs::read_to_string(raiz.join("src/lib.rs")).unwrap();
+        for c in ["read_text_file", "read_binary_file", "write_binary_file"] {
+            assert!(!lib.contains(c), "{c} sigue registrado");
+        }
+        let cap = std::fs::read_to_string(raiz.join("capabilities/default.json")).unwrap();
+        assert!(!cap.contains("fs:allow-remove") && !cap.contains("fs:allow-rename"));
+        // La CSP no se comprueba aquí: sigue en `null` hasta poder probar una
+        // política con la app en marcha (ver docs/auditoria-app.md).
+    }
 }

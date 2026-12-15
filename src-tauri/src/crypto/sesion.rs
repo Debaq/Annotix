@@ -37,6 +37,20 @@ pub fn hay_vault(dir: &Path) -> bool {
     dir.join(super::vault::FILE_NAME).exists()
 }
 
+/// `true` si `clave` es de verdad la de este proyecto: descifra su `project.json`.
+///
+/// Sirve para claves que no vienen de teclear la frase (el llavero): una entrada
+/// vieja de otro vault no debe dejar el proyecto «abierto» con una clave falsa.
+/// Si `project.json` no está cifrado (conversión a medias) no hay forma de
+/// comprobarlo, y se rechaza: lo seguro es volver a pedir la frase.
+pub fn clave_vale_para(dir: &Path, clave: &ClaveProyecto) -> bool {
+    let Ok(bytes) = std::fs::read(dir.join("project.json")) else {
+        return false;
+    };
+    super::archivo::es_cifrado(&bytes)
+        && super::archivo::descifrar(clave, "project.json", &bytes).is_ok()
+}
+
 pub fn desbloquear(dir: &Path, clave: ClaveProyecto) {
     if let Ok(mut reg) = registro().lock() {
         reg.insert(normalizar(dir), clave);

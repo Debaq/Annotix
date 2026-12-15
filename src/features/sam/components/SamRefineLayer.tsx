@@ -6,6 +6,8 @@ import type { SamPoint, SamPrediction } from '@/lib/db';
 import { useSamStore } from '../store/useSamStore';
 
 interface Props {
+  /** Imagen sobre la que se hacen los clics: el backend rechaza otro embedding. */
+  imageId?: string | null;
   imageWidth: number;
   imageHeight: number;
   imageOffsetX: number;
@@ -65,6 +67,7 @@ export function SamRefineLayer({
   imageOffsetX,
   imageOffsetY,
   scale,
+  imageId,
 }: Props) {
   const refineMode = useSamStore((s) => s.refineMode);
   const refinePoints = useSamStore((s) => s.refinePoints);
@@ -110,7 +113,7 @@ export function SamRefineLayer({
         points: refinePoints,
         bbox: refineBbox ?? undefined,
         multimaskOutput: true,
-      })
+      }, imageId)
         .then((p) => {
           if (seq !== predictSeqRef.current) return;
           setRefinePrediction(p);
@@ -125,7 +128,7 @@ export function SamRefineLayer({
     return () => {
       if (predictTimerRef.current) clearTimeout(predictTimerRef.current);
     };
-  }, [refineMode, refinePoints, refineBbox, setRefinePrediction, setRefineRunning]);
+  }, [refineMode, refinePoints, refineBbox, imageId, setRefinePrediction, setRefineRunning]);
 
   if (!refineMode) return null;
 

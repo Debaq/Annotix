@@ -159,6 +159,15 @@ impl TrainingProcessManager {
         // scripts::ultralytics_data_arg).
         let data_arg = scripts::ultralytics_data_arg(&prepared, &config.task)?;
 
+        // Lo que la aumentación del proyecto ya dejó escrito en disco no se
+        // vuelve a aplicar en línea: un volteo p=0.5 sobre variantes ya volteadas
+        // deshace la mitad. Este camino (YOLO local, el más usado) se lo saltaba.
+        let mut config = config;
+        scripts::apagar_ejes_materializados(
+            &mut config.augmentation,
+            &scripts::ejes_materializados_de(&prepared),
+        );
+
         // Generar script
         let script_content = scripts::generate_train_script(&config, &data_arg);
         let script_path = dataset_dir.join("train.py");

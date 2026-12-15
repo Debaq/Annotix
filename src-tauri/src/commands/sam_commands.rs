@@ -87,6 +87,20 @@ pub fn sam_encode_image(
         }
     }
 
+    // Se va a codificar otra imagen: lo de la anterior deja de valer YA. Si la
+    // codificación falla (imagen ilegible, memoria, sesión), antes quedaba en
+    // caché el embedding de la imagen anterior y los clics sobre la nueva
+    // devolvían, sin aviso, una máscara calculada sobre otra imagen.
+    if let Ok(mut cache) = sam.cache.lock() {
+        *cache = None;
+    }
+    if let Ok(mut r) = sam.refine.lock() {
+        *r = None;
+    }
+    if let Ok(mut m) = sam.candidates.lock() {
+        m.clear();
+    }
+
     let image_path = state.get_image_file_path(&project_id, &image_id)?;
     let bytes = crate::store::io::leer_ruta(&image_path)?;
 
@@ -128,13 +142,23 @@ pub fn sam_encode_image(
 ///
 /// Requiere `sam_encode_image` previo (usa el embedding cacheado).
 #[tauri::command]
-pub fn sam_predict(sam: State<'_, SamState>, prompts: SamPrompts) -> Result<SamPrediction, String> {
+pub fn sam_predict(
+    sam: State<'_, SamState>,
+    prompts: SamPrompts,
+    image_id: Option<String>,
+) -> Result<SamPrediction, String> {
     // 1. Tomar embedding + sizes del cache.
     let (embedding, positional, orig_size, input_size) = {
         let cache = sam.cache.lock().map_err(|e| e.to_string())?;
         let c = cache
             .as_ref()
             .ok_or_else(|| "SAM: no hay imagen encodeada (llamar sam_encode_image)".to_string())?;
+        // El embedding tiene que ser el de la imagen sobre la que se hizo clic.
+        if let Some(id) = image_id.as_deref() {
+            if c.image_id != id {
+                return Err("SAM: el embedding en caché es de otra imagen".to_string());
+            }
+        }
         (
             c.embedding.clone(),
             c.positional.clone(),

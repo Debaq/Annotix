@@ -61,5 +61,6 @@
   "emptyFrameYes": "È sfondo",
   "emptyFrameNo": "Da annotare",
   "markedBackground": "Sfondo",
-  "unmarkBackground": "togli"
+  "unmarkBackground": "togli",
+  "confirmDeleteTrack": "Il track verrà eliminato con i suoi {{count}} keyframe e le sue box consolidate. L'operazione non è reversibile."
 }

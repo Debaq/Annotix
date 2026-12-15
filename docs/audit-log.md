@@ -67,6 +67,11 @@ Un evento que no esté en esta lista lo rechaza el escritor
 | `split_policy.changed` | declaración de la política de partición | `policy` |
 | `augmentation_plan.changed` | declaración del plan de augmentación | `plan` |
 | `project_key.exported` | se sacó la clave del proyecto cifrado | — |
+| `encryption.enabled` | se activó el cifrado en reposo | — |
+| `encryption.disabled` | se desactivó el cifrado | — |
+| `slot.added` | se añadió una frase de paso | — |
+| `slot.removed` | se quitó una frase de paso | — |
+| `slot.changed` | se cambió una frase de paso | — |
 | `data.imported` | importación que creó el proyecto | `file`, `n_images`, `n_annotations` |
 | `data.exported` | exportación a cualquier formato | `format`, `file`, `ok` |
 | `mcp.action` | cualquier herramienta del servidor MCP (`actor` = `agent:mcp`) | `tool`, `args`, `ok`, `result` |

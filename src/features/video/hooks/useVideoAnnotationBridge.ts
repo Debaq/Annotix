@@ -25,7 +25,7 @@ export function useVideoAnnotationBridge(
   imageWidth: number,
   imageHeight: number,
 ) {
-  const { tracks, createTrack, deleteTrack, setKeyframe, removeKeyframe, toggleKeyframe } =
+  const { tracks, createTrack, setKeyframe, removeKeyframe, toggleKeyframe } =
     useVideoTracks();
   const { activeClassId } = useUIStore();
 
@@ -201,7 +201,9 @@ export function useVideoAnnotationBridge(
   // Antes esto solo llamaba a removeKeyframe: sobre una caja interpolada no
   // había nada que quitar, el backend devolvía éxito y la caja seguía en
   // pantalla. Ahora cada caso hace lo que el usuario ve:
-  //  - keyframe y es el único del track → se borra el track entero
+  //  - keyframe y es el único del track → el objeto sale de escena en este
+  //    fotograma (se conserva el track con su clase, extend e interpolación;
+  //    borrarlo entero se hace desde el panel, con confirmación)
   //  - keyframe con más hermanos        → se borra ese keyframe
   //  - caja interpolada                 → el objeto sale de escena desde aquí
   //    (keyframe deshabilitado: apaga de este fotograma en adelante, hasta el
@@ -214,7 +216,7 @@ export function useVideoAnnotationBridge(
     if (bbox?.isKeyframe) {
       const track = tracks.find(t => t.id === trackId);
       if (track && track.keyframes.length <= 1) {
-        await deleteTrack(trackId);
+        await toggleKeyframe(trackId, frameIndex, false);
       } else {
         await removeKeyframe(trackId, frameIndex);
       }
@@ -236,7 +238,6 @@ export function useVideoAnnotationBridge(
     avisarSiQuedaVacio,
     interpolatedBBoxes,
     tracks,
-    deleteTrack,
     removeKeyframe,
     setKeyframe,
     toggleKeyframe,

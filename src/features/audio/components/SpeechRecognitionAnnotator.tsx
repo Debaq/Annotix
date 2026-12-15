@@ -57,12 +57,12 @@ export function SpeechRecognitionAnnotator({
   const keyScrub = useShortcutKey('audio-scrub');
 
   const getSpeakerColor = useCallback((speakerId?: number) => {
-    if (!speakerId || classes.length === 0) return '#94a3b8';
+    if (speakerId == null || classes.length === 0) return '#94a3b8';
     return classes.find(c => c.id === speakerId)?.color || '#94a3b8';
   }, [classes]);
 
   const getSpeakerName = useCallback((speakerId?: number) => {
-    if (!speakerId || classes.length === 0) return '';
+    if (speakerId == null || classes.length === 0) return '';
     return classes.find(c => c.id === speakerId)?.name || '';
   }, [classes]);
 
@@ -282,7 +282,7 @@ export function SpeechRecognitionAnnotator({
       skipAutoSaveRef.current = false;
       return;
     }
-    if (segments.length === 0) return;
+    // La lista vacía también se guarda: borrar el último segmento es una edición.
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     autoSaveTimerRef.current = setTimeout(() => {
       handleSaveRef.current();

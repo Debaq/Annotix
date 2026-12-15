@@ -44,6 +44,7 @@ export function EncryptionPanel({ projectId }: Props) {
   const [trabajando, setTrabajando] = useState(false);
   const [avance, setAvance] = useState<Avance | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fraseQuitar, setFraseQuitar] = useState('');
   const [claveCompartida, setClaveCompartida] = useState<string | null>(null);
 
   const refrescar = useCallback(() => {
@@ -234,9 +235,16 @@ export function EncryptionPanel({ projectId }: Props) {
               {estado.slots.length > 1 && (
                 <button
                   className="text-[11px] text-destructive"
-                  disabled={trabajando}
+                  disabled={trabajando || !fraseQuitar}
                   onClick={() =>
-                    correr(() => invoke('quitar_frase_cifrado', { projectId, slotId: s.id }))
+                    correr(async () => {
+                      await invoke('quitar_frase_cifrado', {
+                        projectId,
+                        slotId: s.id,
+                        passphrase: fraseQuitar,
+                      });
+                      setFraseQuitar('');
+                    })
                   }
                 >
                   {t('encryption.removeSlot')}
@@ -245,6 +253,18 @@ export function EncryptionPanel({ projectId }: Props) {
             </li>
           ))}
         </ul>
+        {estado.slots.length > 1 && (
+          <Input
+            type="password"
+            className="h-8 text-xs"
+            placeholder={t(
+              'encryption.removeSlotPassphrase',
+              'Frase de otra ranura (para poder quitar una)',
+            )}
+            value={fraseQuitar}
+            onChange={(e) => setFraseQuitar(e.target.value)}
+          />
+        )}
         <p className="text-[11px] text-muted-foreground">{t('encryption.slotsDesc')}</p>
       </div>
 

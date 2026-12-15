@@ -4,9 +4,13 @@ use std::path::Path;
 use zip::write::SimpleFileOptions;
 use zip::ZipWriter;
 
-use super::{add_image_to_zip, parse_bbox, parse_keypoints, parse_obb, parse_polygon};
+use super::yolo_label::PoseSchema;
+use super::{
+    add_image_to_zip, parse_bbox, parse_keypoints, parse_landmarks, parse_mask, parse_obb,
+    parse_polygon,
+};
 use crate::store::project_file::{AnnotationEntry, ImageEntry, ProjectFile};
-use crate::utils::converters::{obb_to_aabbox, polygon_area};
+use crate::utils::converters::{obb_corners, polygon_area};
 
 /// COCO-17 skeleton data
 const COCO17_POINTS: &[&str] = &[
@@ -62,19 +66,47 @@ pub fn export<F: Fn(f64)>(
 
     let now = chrono::Utc::now().to_rfc3339();
 
-    // Build categories
+    // Esquema de puntos: sale de las anotaciones, no de una lista fija. Un
+    // proyecto con manos de 21 puntos no puede declarar los 17 de COCO.
+    let pose = PoseSchema::deducir(images);
+    let landmark_names: Vec<String> = images
+        .iter()
+        .flat_map(|i| i.annotations.iter())
+        .filter(|a| a.annotation_type == "landmarks")
+        .filter_map(|a| parse_landmarks(&a.data))
+        .max_by_key(|l| l.points.len())
+        .map(|l| l.points.into_iter().map(|p| p.name).collect())
+        .unwrap_or_default();
+
+    // Categorías con id 1..N (posición + 1). COCO reserva el 0 en muchas
+    // herramientas, y el importador de esta app resta 1: con los ids del
+    // proyecto (0-based y con huecos) la primera clase se perdía al reimportar.
     let categories: Vec<serde_json::Value> = project
         .classes
         .iter()
-        .map(|cls| {
+        .enumerate()
+        .map(|(idx, cls)| {
             let mut cat = json!({
-                "id": cls.id,
+                "id": idx as i64 + 1,
                 "name": cls.name,
                 "supercategory": "none"
             });
-            if project.project_type == "keypoints" {
-                cat["keypoints"] = json!(COCO17_POINTS);
-                cat["skeleton"] = json!(COCO17_CONNECTIONS);
+            if let Some(schema) = &pose {
+                cat["keypoints"] = json!(schema.names);
+                cat["skeleton"] = if schema.names.len() == COCO17_POINTS.len()
+                    && schema.names.iter().map(String::as_str).eq(COCO17_POINTS.iter().copied())
+                {
+                    // COCO numera el esqueleto desde 1.
+                    json!(COCO17_CONNECTIONS
+                        .iter()
+                        .map(|c| [c[0] + 1, c[1] + 1])
+                        .collect::<Vec<_>>())
+                } else {
+                    json!([])
+                };
+            } else if !landmark_names.is_empty() {
+                cat["keypoints"] = json!(landmark_names);
+                cat["skeleton"] = json!([]);
             }
             cat
         })
@@ -83,6 +115,7 @@ pub fn export<F: Fn(f64)>(
     let mut coco_images = Vec::new();
     let mut coco_annotations = Vec::new();
     let mut annotation_id = 1_i64;
+    let mut omitidas = 0usize;
     let total = images.len() as f64;
 
     for (i, image) in images.iter().enumerate() {
@@ -101,15 +134,38 @@ pub fn export<F: Fn(f64)>(
 
         // Process annotations
         for ann in &image.annotations {
-            if let Some(coco_ann) =
-                convert_annotation(ann, image_id, annotation_id, image.width, image.height)
-            {
-                coco_annotations.push(coco_ann);
-                annotation_id += 1;
+            let Some(idx) = project.classes.iter().position(|c| c.id == ann.class_id) else {
+                omitidas += 1;
+                continue;
+            };
+            match convert_annotation(
+                ann,
+                image_id,
+                annotation_id,
+                idx as i64 + 1,
+                image.width,
+                image.height,
+            ) {
+                Some(coco_ann) => {
+                    coco_annotations.push(coco_ann);
+                    annotation_id += 1;
+                }
+                None => omitidas += 1,
             }
         }
 
         emit_progress(((i + 1) as f64 / total) * 100.0);
+    }
+
+    if coco_annotations.is_empty() {
+        return Err(
+            "Ninguna anotación del proyecto se puede escribir en COCO. \
+             Elige otro formato de exportación."
+                .to_string(),
+        );
+    }
+    if omitidas > 0 {
+        log::warn!("Exportación COCO: {} anotaciones omitidas", omitidas);
     }
 
     let dataset = json!({
@@ -136,17 +192,20 @@ pub fn export<F: Fn(f64)>(
     Ok(())
 }
 
+/// Convierte una anotación a COCO. `category_id` es la posición de la clase en
+/// el proyecto más uno.
 pub(crate) fn convert_annotation(
     ann: &AnnotationEntry,
     image_id: i64,
     annotation_id: i64,
-    _img_width: u32,
-    _img_height: u32,
+    category_id: i64,
+    img_width: u32,
+    img_height: u32,
 ) -> Option<serde_json::Value> {
     let mut base = json!({
         "id": annotation_id,
         "image_id": image_id,
-        "category_id": ann.class_id,
+        "category_id": category_id,
         "iscrowd": 0,
     });
 
@@ -164,6 +223,18 @@ pub(crate) fn convert_annotation(
         base["annotix_confidence"] = json!(c);
     }
 
+    // Caja y área a partir de un conjunto de puntos.
+    fn envolvente(points: &[(f64, f64)]) -> Option<[f64; 4]> {
+        if points.is_empty() {
+            return None;
+        }
+        let min_x = points.iter().map(|p| p.0).fold(f64::MAX, f64::min);
+        let min_y = points.iter().map(|p| p.1).fold(f64::MAX, f64::min);
+        let max_x = points.iter().map(|p| p.0).fold(f64::MIN, f64::max);
+        let max_y = points.iter().map(|p| p.1).fold(f64::MIN, f64::max);
+        Some([min_x, min_y, max_x - min_x, max_y - min_y])
+    }
+
     match ann.annotation_type.as_str() {
         "bbox" => {
             let bbox = parse_bbox(&ann.data)?;
@@ -175,25 +246,8 @@ pub(crate) fn convert_annotation(
             let poly = parse_polygon(&ann.data)?;
             let flat: Vec<f64> = poly.points.iter().flat_map(|&(x, y)| [x, y]).collect();
             base["segmentation"] = json!([flat]);
-
-            let (mut min_x, mut min_y) = (f64::MAX, f64::MAX);
-            let (mut max_x, mut max_y) = (f64::MIN, f64::MIN);
-            for &(x, y) in &poly.points {
-                if x < min_x {
-                    min_x = x;
-                }
-                if y < min_y {
-                    min_y = y;
-                }
-                if x > max_x {
-                    max_x = x;
-                }
-                if y > max_y {
-                    max_y = y;
-                }
-            }
-
-            base["bbox"] = json!([min_x, min_y, max_x - min_x, max_y - min_y]);
+            let b = envolvente(&poly.points)?;
+            base["bbox"] = json!(b);
             base["area"] = json!(polygon_area(&poly.points));
             Some(base)
         }
@@ -201,38 +255,110 @@ pub(crate) fn convert_annotation(
             let kps = parse_keypoints(&ann.data)?;
             let mut flat = Vec::new();
             let mut num_keypoints = 0;
+            let mut marcados = Vec::new();
 
             for p in &kps.points {
-                flat.push(p.x);
-                flat.push(p.y);
-                flat.push(if p.visible { 2.0 } else { 0.0 });
-                if p.visible {
+                // 2 = visible, 1 = marcado pero oculto, 0 = sin marcar. Antes
+                // un punto oculto salía con v=0 y sus coordenadas, que COCO
+                // lee como "no etiquetado".
+                let v = if p.visible {
+                    2.0
+                } else if p.x != 0.0 || p.y != 0.0 {
+                    1.0
+                } else {
+                    0.0
+                };
+                if v > 0.0 {
+                    flat.extend([p.x, p.y, v]);
                     num_keypoints += 1;
+                    marcados.push((p.x, p.y));
+                } else {
+                    flat.extend([0.0, 0.0, 0.0]);
                 }
             }
 
             base["keypoints"] = json!(flat);
             base["num_keypoints"] = json!(num_keypoints);
 
-            // Calculate bbox from visible keypoints
-            let visible: Vec<_> = kps.points.iter().filter(|p| p.visible).collect();
-            if !visible.is_empty() {
-                let min_x = visible.iter().map(|p| p.x).fold(f64::MAX, f64::min);
-                let min_y = visible.iter().map(|p| p.y).fold(f64::MAX, f64::min);
-                let max_x = visible.iter().map(|p| p.x).fold(f64::MIN, f64::max);
-                let max_y = visible.iter().map(|p| p.y).fold(f64::MIN, f64::max);
-                base["bbox"] = json!([min_x, min_y, max_x - min_x, max_y - min_y]);
-                base["area"] = json!((max_x - min_x) * (max_y - min_y));
-            }
-
+            let b = match parse_bbox(&ann.data) {
+                Some(b) => Some([b.x, b.y, b.width, b.height]),
+                None => envolvente(&marcados),
+            }?;
+            base["bbox"] = json!(b);
+            base["area"] = json!(b[2] * b[3]);
+            Some(base)
+        }
+        "landmarks" => {
+            let lm = parse_landmarks(&ann.data)?;
+            let pts: Vec<(f64, f64)> = lm.points.iter().map(|p| (p.x, p.y)).collect();
+            let flat: Vec<f64> = pts.iter().flat_map(|&(x, y)| [x, y, 2.0]).collect();
+            base["keypoints"] = json!(flat);
+            base["num_keypoints"] = json!(pts.len());
+            base["annotix_landmarks"] = json!(true);
+            let b = envolvente(&pts)?;
+            base["bbox"] = json!(b);
+            base["area"] = json!(b[2] * b[3]);
             Some(base)
         }
         "obb" => {
             let obb = parse_obb(&ann.data)?;
-            let (min_x, min_y, max_x, max_y) =
-                obb_to_aabbox(obb.x, obb.y, obb.width, obb.height, obb.rotation);
-            base["bbox"] = json!([min_x, min_y, max_x - min_x, max_y - min_y]);
-            base["area"] = json!((max_x - min_x) * (max_y - min_y));
+            let corners = obb_corners(obb.x, obb.y, obb.width, obb.height, obb.rotation);
+            let b = envolvente(&corners)?;
+            base["bbox"] = json!(b);
+            base["area"] = json!(obb.width * obb.height);
+            // COCO no tiene cajas rotadas. La caja es la envolvente, pero la
+            // rotación no se pierde: las cuatro esquinas van como polígono y
+            // los parámetros originales en un campo propio.
+            let flat: Vec<f64> = corners.iter().flat_map(|&(x, y)| [x, y]).collect();
+            base["segmentation"] = json!([flat]);
+            base["annotix_obb"] = json!({
+                "cx": obb.x, "cy": obb.y,
+                "width": obb.width, "height": obb.height,
+                "rotation": obb.rotation,
+            });
+            Some(base)
+        }
+        "mask" => {
+            let mask = parse_mask(&ann.data)?;
+            let bits = crate::training::dataset::decodificar_mascara(
+                &mask.base64png,
+                img_width,
+                img_height,
+            )
+            .ok()?;
+            let (w, h) = (img_width as usize, img_height as usize);
+            // RLE sin comprimir de COCO: recorrido por columnas, empezando por
+            // la cuenta de ceros.
+            let mut counts: Vec<u64> = Vec::new();
+            let (mut actual, mut run) = (false, 0u64);
+            let (mut min_x, mut min_y, mut max_x, mut max_y) = (usize::MAX, usize::MAX, 0, 0);
+            let mut area = 0u64;
+            for x in 0..w {
+                for y in 0..h {
+                    let v = bits[y * w + x];
+                    if v {
+                        area += 1;
+                        min_x = min_x.min(x);
+                        min_y = min_y.min(y);
+                        max_x = max_x.max(x);
+                        max_y = max_y.max(y);
+                    }
+                    if v == actual {
+                        run += 1;
+                    } else {
+                        counts.push(run);
+                        actual = v;
+                        run = 1;
+                    }
+                }
+            }
+            counts.push(run);
+            if area == 0 {
+                return None;
+            }
+            base["segmentation"] = json!({"size": [h, w], "counts": counts});
+            base["bbox"] = json!([min_x, min_y, max_x - min_x + 1, max_y - min_y + 1]);
+            base["area"] = json!(area);
             Some(base)
         }
         _ => None,

@@ -101,7 +101,12 @@ pub fn import_data(
 
     let images: Vec<ImageImportData> = images_map.into_values().collect();
 
-    Ok(ImportData { classes, images })
+    Ok(ImportData {
+        classes,
+        images,
+        warnings: Vec::new(),
+        project_type: None,
+    })
 }
 
 fn parse_annotation(

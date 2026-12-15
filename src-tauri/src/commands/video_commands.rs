@@ -172,24 +172,31 @@ async fn launch_extraction(
         0
     };
 
-    // Contar frames ya extraídos para este video (resume)
-    let existing_frames = state.with_project(project_id, |pf| {
-        pf.images
-            .iter()
-            .filter(|i| i.video_id.as_deref() == Some(video_id))
-            .count() as i64
-    })?;
-
-    // Fotogramas escritos a disco que nunca llegaron a project.json (un corte a
-    // mitad de lote los deja huérfanos). Se limpian antes de volver a contar.
-    cleanup_orphan_frames(&state, project_id, video_id);
-
+    // La reserva va PRIMERO: la limpieza de huérfanos borra archivos, y si corre
+    // antes de saber que nadie más extrae este video, puede llevarse el lote en
+    // vuelo de otra extracción (hasta 49 fotogramas aún sin confirmar).
     if !state.begin_extraction(video_id)? {
         return Err(format!(
             "Ya hay una extracción en curso para el video {}",
             video_id
         ));
     }
+
+    // Fotogramas escritos a disco que nunca llegaron a project.json (un corte a
+    // mitad de lote los deja huérfanos). Se limpian antes de volver a contar.
+    cleanup_orphan_frames(&state, project_id, video_id);
+
+    // Punto de reanudación: max(frame_index)+1, no el número de imágenes. Si
+    // falta algún fotograma (borrado a mano o por P2P) contar imágenes repetía
+    // un frame_index ya existente y los keyframes quedaban ambiguos.
+    let existing_frames = match state.with_project(project_id, |pf| siguiente_frame_index(pf, video_id)) {
+        Ok(n) => n,
+        Err(e) => {
+            // Con la reserva tomada, cualquier salida temprana debe liberarla.
+            state.end_extraction(video_id);
+            return Err(e);
+        }
+    };
 
     let app_bg = app.clone();
     let pid = project_id.to_string();
@@ -215,7 +222,12 @@ async fn launch_extraction(
         Ok(Err(e)) => {
             // Sin esto el video se quedaba en "extracting" y el resume del
             // arranque lo reintentaba en cada inicio, fallando igual.
-            let _ = state.update_video_status(project_id, video_id, "error", 0);
+            // `total_frames` es lo ya confirmado, no 0: con 0 la tarjeta ocultaba
+            // la miniatura y el título decía «0 frames» con fotogramas guardados.
+            let confirmados = state
+                .with_project(project_id, |pf| contar_frames(pf, video_id))
+                .unwrap_or(0);
+            let _ = state.update_video_status(project_id, video_id, "error", confirmados);
             let _ = app.emit(
                 "db:videos-changed",
                 serde_json::json!({
@@ -227,7 +239,10 @@ async fn launch_extraction(
             return Err(e);
         }
         Err(e) => {
-            let _ = state.update_video_status(project_id, video_id, "error", 0);
+            let confirmados = state
+                .with_project(project_id, |pf| contar_frames(pf, video_id))
+                .unwrap_or(0);
+            let _ = state.update_video_status(project_id, video_id, "error", confirmados);
             return Err(format!("Error en thread de extracción: {}", e));
         }
     };
@@ -260,6 +275,25 @@ async fn launch_extraction(
     Ok(result)
 }
 
+/// Índice del siguiente fotograma a extraer: max(frame_index)+1 de los ya
+/// confirmados, o 0 si no hay ninguno.
+fn siguiente_frame_index(pf: &crate::store::project_file::ProjectFile, video_id: &str) -> i64 {
+    pf.images
+        .iter()
+        .filter(|i| i.video_id.as_deref() == Some(video_id))
+        .filter_map(|i| i.frame_index)
+        .max()
+        .map_or(0, |m| m + 1)
+}
+
+/// Fotogramas confirmados de un video en project.json.
+fn contar_frames(pf: &crate::store::project_file::ProjectFile, video_id: &str) -> i64 {
+    pf.images
+        .iter()
+        .filter(|i| i.video_id.as_deref() == Some(video_id))
+        .count() as i64
+}
+
 /// Borra los fotogramas de un video que están en disco pero no en project.json,
 /// y los thumbnails que no corresponden a ninguna imagen del proyecto.
 fn cleanup_orphan_frames(state: &AppState, project_id: &str, video_id: &str) {
@@ -271,14 +305,13 @@ fn cleanup_orphan_frames(state: &AppState, project_id: &str, video_id: &str) {
     };
 
     let known = state.with_project(project_id, |pf| {
-        let files: std::collections::HashSet<String> =
-            pf.images.iter().map(|i| i.file.clone()).collect();
-        let ids: std::collections::HashSet<String> =
-            pf.images.iter().map(|i| i.id.clone()).collect();
-        (files, ids)
+        pf.images
+            .iter()
+            .map(|i| i.file.clone())
+            .collect::<std::collections::HashSet<String>>()
     });
 
-    let Ok((known_files, known_ids)) = known else {
+    let Ok(known_files) = known else {
         return;
     };
 
@@ -286,6 +319,10 @@ fn cleanup_orphan_frames(state: &AppState, project_id: &str, video_id: &str) {
     // pueden identificar los de este video sin consultar project.json.
     let marker = format!("_{}_frame_", video_id);
     let mut removed = 0usize;
+    // Ids de los fotogramas huérfanos de ESTE video: su miniatura es "{id}.jpg".
+    // Solo esas se borran; una miniatura sin entrada en project.json puede ser
+    // de otro video cuyo lote aún no se confirmó.
+    let mut orphan_ids: Vec<String> = Vec::new();
 
     if let Ok(entries) = std::fs::read_dir(&images_dir) {
         for entry in entries.flatten() {
@@ -296,18 +333,14 @@ fn cleanup_orphan_frames(state: &AppState, project_id: &str, video_id: &str) {
             if std::fs::remove_file(entry.path()).is_ok() {
                 removed += 1;
             }
+            if let Some((id, _)) = name.split_once('_') {
+                orphan_ids.push(id.to_string());
+            }
         }
     }
 
-    if let Ok(entries) = std::fs::read_dir(&thumbs_dir) {
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().to_string();
-            let stem = name.rsplit_once('.').map(|(s, _)| s).unwrap_or(&name);
-            if known_ids.contains(stem) {
-                continue;
-            }
-            let _ = std::fs::remove_file(entry.path());
-        }
+    for id in &orphan_ids {
+        let _ = std::fs::remove_file(thumbs_dir.join(format!("{}.jpg", id)));
     }
 
     if removed > 0 {
@@ -694,7 +727,7 @@ pub fn list_frames_by_video(
 
 #[tauri::command]
 pub async fn delete_video(
-    state: State<'_, AppState>,
+    _state: State<'_, AppState>,
     p2p: State<'_, P2pState>,
     app: AppHandle,
     project_id: String,
@@ -702,7 +735,15 @@ pub async fn delete_video(
 ) -> Result<(), String> {
     p2p.check_permission(&project_id, P2pPermission::Delete)
         .await?;
-    state.delete_video(&project_id, &video_id)?;
+    // `delete_video` cancela y espera la extracción en curso (puede tardar un
+    // fotograma): se hace fuera del hilo async para no bloquear el runtime.
+    let app_bg = app.clone();
+    let (pid, vid) = (project_id.clone(), video_id.clone());
+    tauri::async_runtime::spawn_blocking(move || {
+        app_bg.state::<AppState>().delete_video(&pid, &vid)
+    })
+    .await
+    .map_err(|e| format!("Join error: {}", e))??;
     let _ = app.emit(
         "db:videos-changed",
         serde_json::json!({
@@ -1213,4 +1254,70 @@ pub async fn track_object_forward(
         reason,
         worst_score: if tracked > 1 { worst_score } else { 1.0 },
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::TempDir;
+
+    fn estado() -> (TempDir, AppState, String) {
+        let tmp = TempDir::new().unwrap();
+        let proyectos = tmp.path().join("proyectos");
+        std::fs::create_dir_all(&proyectos).unwrap();
+        let state = AppState::with_data_dir(tmp.path().join("data")).unwrap();
+        state.config.lock().unwrap().projects_dir = Some(proyectos);
+        let pid = state.create_project("p", "detection", &[], None).unwrap();
+        (tmp, state, pid)
+    }
+
+    /// La limpieza solo borra los huérfanos del video indicado y sus miniaturas;
+    /// la miniatura aún sin confirmar de otro video (extracción en vuelo) se queda.
+    #[test]
+    fn la_limpieza_no_toca_miniaturas_de_otro_video() {
+        let (_t, state, pid) = estado();
+        let imgs = state.project_images_dir(&pid).unwrap();
+        let thumbs = state.project_thumbnails_dir(&pid).unwrap();
+        std::fs::create_dir_all(&thumbs).unwrap();
+
+        // Huérfano del video A (con su miniatura) y fotograma en vuelo del B.
+        std::fs::write(imgs.join("idA_vidA_frame_0.jpg"), b"x").unwrap();
+        std::fs::write(thumbs.join("idA.jpg"), b"x").unwrap();
+        std::fs::write(imgs.join("idB_vidB_frame_0.jpg"), b"x").unwrap();
+        std::fs::write(thumbs.join("idB.jpg"), b"x").unwrap();
+
+        cleanup_orphan_frames(&state, &pid, "vidA");
+
+        assert!(!imgs.join("idA_vidA_frame_0.jpg").exists());
+        assert!(!thumbs.join("idA.jpg").exists());
+        assert!(imgs.join("idB_vidB_frame_0.jpg").exists());
+        assert!(thumbs.join("idB.jpg").exists(), "miniatura de otro video borrada");
+    }
+
+    /// Reanudar con un hueco en los índices no debe repetir un frame_index.
+    #[test]
+    fn reanudar_parte_del_maximo_indice_y_no_del_recuento() {
+        let (_t, state, pid) = estado();
+        state
+            .with_project_mut(&pid, |pf| {
+                for k in [0i64, 1, 3] {
+                    let e: crate::store::project_file::ImageEntry = serde_json::from_value(
+                        serde_json::json!({"id":format!("i{k}"),"name":"f","file":"f.jpg",
+                            "width":1,"height":1,"uploaded":1.0,"status":"pending",
+                            "videoId":"v","frameIndex":k}),
+                    )
+                    .unwrap();
+                    pf.images.push(e);
+                }
+            })
+            .unwrap();
+        state
+            .with_project(&pid, |pf| {
+                // 3 imágenes pero el siguiente índice libre es 4, no 3.
+                assert_eq!(siguiente_frame_index(pf, "v"), 4);
+                assert_eq!(contar_frames(pf, "v"), 3);
+                assert_eq!(siguiente_frame_index(pf, "otro"), 0);
+            })
+            .unwrap();
+    }
 }

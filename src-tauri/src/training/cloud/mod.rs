@@ -10,11 +10,10 @@ pub mod vertex_custom;
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tauri::{AppHandle, Emitter};
 
-use crate::store::io;
 use crate::store::AppState;
 use crate::training::{CloudProvider, CloudTrainingConfig, TrainingRequest};
 
@@ -176,6 +175,7 @@ impl CloudTrainingManager {
         // Start polling in background
         self.spawn_poller(
             app.clone(),
+            project_id.to_string(),
             project_dir,
             training_job_id.to_string(),
             runner,
@@ -185,7 +185,8 @@ impl CloudTrainingManager {
         Ok(cloud_job_id)
     }
 
-    #[allow(dead_code)]
+    /// Pide la cancelación: el hilo del trabajo la ve en un segundo, cancela en
+    /// el proveedor y marca el trabajo como cancelado.
     pub fn cancel_cloud_training(&self, training_job_id: &str) -> Result<(), String> {
         let mut jobs = self.active_jobs.lock().map_err(|e| e.to_string())?;
         if let Some(job) = jobs.get_mut(training_job_id) {
@@ -194,7 +195,6 @@ impl CloudTrainingManager {
         Ok(())
     }
 
-    #[allow(dead_code)]
     pub fn is_cloud_job(&self, training_job_id: &str) -> bool {
         let jobs = self.active_jobs.lock().ok();
         jobs.map(|j| j.contains_key(training_job_id))
@@ -281,6 +281,7 @@ impl CloudTrainingManager {
     fn spawn_poller(
         &self,
         app: AppHandle,
+        project_id: String,
         project_dir: PathBuf,
         training_job_id: String,
         runner: Box<dyn CloudRunner>,
@@ -295,7 +296,20 @@ impl CloudTrainingManager {
             let mut last_metrics_history: Vec<serde_json::Value> = Vec::new();
 
             loop {
-                std::thread::sleep(poll_interval);
+                // Se duerme a trozos de un segundo para que cancelar no tarde
+                // medio minuto en llegar al proveedor (que mientras factura).
+                let desde = std::time::Instant::now();
+                while desde.elapsed() < poll_interval {
+                    let cancelado = active_jobs
+                        .lock()
+                        .ok()
+                        .and_then(|j| j.get(&training_job_id).map(|a| a.cancelled))
+                        .unwrap_or(false);
+                    if cancelado {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_secs(1));
+                }
 
                 // Check if cancelled
                 {
@@ -304,7 +318,7 @@ impl CloudTrainingManager {
                         if let Some(active) = jobs.get(&training_job_id) {
                             if active.cancelled {
                                 let _ = runner.cancel_job(&handle);
-                                update_job_status(&project_dir, &training_job_id, "cancelled");
+                                update_job_status(&app, &project_id, &training_job_id, "cancelled");
                                 let _ = app.emit(
                                     "training:cancelled",
                                     serde_json::json!({
@@ -359,17 +373,10 @@ impl CloudTrainingManager {
                             }
 
                             let history_clone = last_metrics_history.clone();
-                            if let Ok(mut pf) = io::read_project(&project_dir) {
-                                if let Some(job) = pf
-                                    .training_jobs
-                                    .iter_mut()
-                                    .find(|j| j.id == training_job_id)
-                                {
-                                    job.progress = progress;
-                                    job.metrics_history = history_clone;
-                                }
-                                let _ = io::write_project(&project_dir, &pf);
-                            }
+                            con_job(&app, &project_id, &training_job_id, |job| {
+                                job.progress = progress;
+                                job.metrics_history = history_clone;
+                            });
                         } else if ev_type == "artifact" {
                             // El entrypoint publica el zip de resultados y anuncia su
                             // URI: es el sumidero uniforme con el que la descarga
@@ -415,7 +422,7 @@ impl CloudTrainingManager {
 
                         // Update progress in project file
                         let progress = status.progress_percent.unwrap_or(0.0);
-                        update_job_progress(&project_dir, &training_job_id, state_str, progress);
+                        update_job_progress(&app, &project_id, &training_job_id, state_str, progress);
 
                         let _ = app.emit(
                             "training:progress",
@@ -452,7 +459,8 @@ impl CloudTrainingManager {
                                     &destino.to_string_lossy(),
                                 ) {
                                     Ok(model_path) => update_job_model(
-                                        &project_dir,
+                                        &app,
+                                        &project_id,
                                         &training_job_id,
                                         &model_path,
                                         status.model_output_uri.as_deref(),
@@ -520,40 +528,64 @@ impl CloudTrainingManager {
 
 // ─── Helpers para actualizar project.json desde threads ──────────────────────
 
-fn update_job_status(project_dir: &Path, job_id: &str, status: &str) {
-    if let Ok(mut pf) = io::read_project(project_dir) {
+/// Modifica el trabajo a través de la caché de proyectos.
+///
+/// Antes este hilo leía y reescribía `project.json` directamente. El resto de la
+/// app trabaja sobre la copia en memoria, así que la interfaz no veía nunca el
+/// progreso ni el modelo descargado, la siguiente escritura normal (anotar una
+/// imagen) pisaba lo que el hilo había guardado, y el hilo podía pisar a su vez
+/// anotaciones recién hechas.
+fn con_job(
+    app: &AppHandle,
+    project_id: &str,
+    job_id: &str,
+    f: impl FnOnce(&mut crate::store::project_file::TrainingJobEntry),
+) {
+    use tauri::Manager;
+    let state = app.state::<AppState>();
+    let r = state.with_project_mut(project_id, |pf| {
         if let Some(job) = pf.training_jobs.iter_mut().find(|j| j.id == job_id) {
-            job.status = status.to_string();
+            f(job);
+            job.updated_at = crate::store::images::js_timestamp_pub();
         }
-        let _ = io::write_project(project_dir, &pf);
+    });
+    if let Err(e) = r {
+        log::error!("No se pudo actualizar el trabajo {}: {}", job_id, e);
     }
 }
 
-fn update_job_progress(project_dir: &Path, job_id: &str, status: &str, progress: f64) {
-    if let Ok(mut pf) = io::read_project(project_dir) {
-        if let Some(job) = pf.training_jobs.iter_mut().find(|j| j.id == job_id) {
-            job.status = status.to_string();
-            job.progress = progress;
-        }
-        let _ = io::write_project(project_dir, &pf);
-    }
+fn update_job_status(app: &AppHandle, project_id: &str, job_id: &str, status: &str) {
+    con_job(app, project_id, job_id, |job| {
+        job.status = status.to_string();
+    });
+}
+
+fn update_job_progress(
+    app: &AppHandle,
+    project_id: &str,
+    job_id: &str,
+    status: &str,
+    progress: f64,
+) {
+    con_job(app, project_id, job_id, |job| {
+        job.status = status.to_string();
+        job.progress = progress;
+    });
 }
 
 fn update_job_model(
-    project_dir: &Path,
+    app: &AppHandle,
+    project_id: &str,
     job_id: &str,
     model_path: &str,
     download_url: Option<&str>,
 ) {
-    if let Ok(mut pf) = io::read_project(project_dir) {
-        if let Some(job) = pf.training_jobs.iter_mut().find(|j| j.id == job_id) {
-            job.best_model_path = Some(model_path.to_string());
-            job.model_download_url = download_url.map(|s| s.to_string());
-            job.status = "completed".to_string();
-            job.progress = 100.0;
-        }
-        let _ = io::write_project(project_dir, &pf);
-    }
+    con_job(app, project_id, job_id, |job| {
+        job.best_model_path = Some(model_path.to_string());
+        job.model_download_url = download_url.map(|s| s.to_string());
+        job.status = "completed".to_string();
+        job.progress = 100.0;
+    });
 }
 
 fn provider_to_string(provider: &CloudProvider) -> String {

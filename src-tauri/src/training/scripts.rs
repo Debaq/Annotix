@@ -1,5 +1,5 @@
 use super::contract::{keys, PreparedDataset, ScriptPaths};
-use super::{AugmentationConfig, CacheOption, TrainingBackend, TrainingConfig, TrainingRequest};
+use super::{AugmentationConfig, TrainingBackend, TrainingConfig, TrainingRequest};
 
 fn py_bool(val: bool) -> &'static str {
     if val {
@@ -1770,10 +1770,9 @@ pub fn ultralytics_data_arg(ds: &PreparedDataset, task: &str) -> Result<String, 
 
 /// Traduce un `TrainingRequest` de backend YOLO al `TrainingConfig` que consume el
 /// generador del script de ultralytics.
-fn yolo_config_from_request(req: &TrainingRequest) -> TrainingConfig {
+pub fn yolo_config_from_request(req: &TrainingRequest) -> TrainingConfig {
     let bp = &req.backend_params;
     TrainingConfig {
-        class_ids: req.class_ids.clone(),
         yolo_version: req.model_id.clone(),
         task: req.task.clone(),
         model_size: bp
@@ -1799,26 +1798,56 @@ fn yolo_config_from_request(req: &TrainingRequest) -> TrainingConfig {
         augmentation: augmentacion_pedida(req),
         export_formats: req.export_formats.clone(),
         resume: req.resume,
-        cos_lr: false,
-        warmup_epochs: 3.0,
-        warmup_momentum: 0.8,
-        warmup_bias_lr: 0.1,
-        momentum: 0.937,
-        weight_decay: 0.0005,
-        nbs: 64,
-        box_weight: 7.5,
-        cls: 0.5,
-        dfl: 1.5,
-        close_mosaic: 10,
-        max_det: 300,
-        multi_scale: 0.0,
-        rect: false,
-        cache: CacheOption::Bool(false),
+        cos_lr: bp.get("cos_lr").and_then(|v| v.as_bool()).unwrap_or(false),
+        warmup_epochs: bp
+            .get("warmup_epochs")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(3.0),
+        warmup_momentum: bp
+            .get("warmup_momentum")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.8),
+        warmup_bias_lr: bp
+            .get("warmup_bias_lr")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.1),
+        momentum: bp.get("momentum").and_then(|v| v.as_f64()).unwrap_or(0.937),
+        weight_decay: bp
+            .get("weight_decay")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0005),
+        nbs: bp.get("nbs").and_then(|v| v.as_u64()).unwrap_or(64) as u32,
+        box_weight: bp.get("box").and_then(|v| v.as_f64()).unwrap_or(7.5),
+        cls: bp.get("cls").and_then(|v| v.as_f64()).unwrap_or(0.5),
+        dfl: bp.get("dfl").and_then(|v| v.as_f64()).unwrap_or(1.5),
+        close_mosaic: bp
+            .get("close_mosaic")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(10) as u32,
+        max_det: bp.get("max_det").and_then(|v| v.as_u64()).unwrap_or(300) as u32,
+        multi_scale: bp
+            .get("multi_scale")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0),
+        rect: bp.get("rect").and_then(|v| v.as_bool()).unwrap_or(false),
+        cache: serde_json::from_value(
+            bp.get("cache")
+                .cloned()
+                .unwrap_or(serde_json::Value::Bool(false)),
+        )
+        .unwrap_or(crate::training::CacheOption::Bool(false)),
         amp: req.amp,
-        single_cls: false,
-        pretrained: true,
-        freeze: None,
+        single_cls: bp
+            .get("single_cls")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false),
+        pretrained: bp
+            .get("pretrained")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true),
+        freeze: bp.get("freeze").and_then(|v| v.as_u64()).map(|v| v as u32),
         base_model_path: req.base_model_path.clone(),
+        class_ids: req.class_ids.clone(),
     }
 }
 

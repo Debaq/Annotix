@@ -61,5 +61,6 @@
   "emptyFrameYes": "Это фон",
   "emptyFrameNo": "Не размечен",
   "markedBackground": "Фон",
-  "unmarkBackground": "снять"
+  "unmarkBackground": "снять",
+  "confirmDeleteTrack": "Трек будет удалён вместе с {{count}} ключевыми кадрами и объединёнными рамками. Отменить это нельзя."
 }

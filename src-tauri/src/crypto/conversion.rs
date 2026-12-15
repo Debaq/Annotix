@@ -54,6 +54,12 @@ fn recorrer(actual: &Path, salida: &mut Vec<PathBuf>) {
     for entrada in entradas.flatten() {
         let ruta = entrada.path();
         let nombre = entrada.file_name().to_string_lossy().to_string();
+        // `file_type` no sigue enlaces: una carpeta enlazada hacia fuera del
+        // proyecto no se recorre (se cifrarían archivos ajenos).
+        let tipo = entrada.file_type();
+        if tipo.as_ref().map_or(false, |t| t.is_symlink()) && ruta.is_dir() {
+            continue;
+        }
         if ruta.is_dir() {
             if EXCLUIDOS.contains(&nombre.as_str()) {
                 continue;

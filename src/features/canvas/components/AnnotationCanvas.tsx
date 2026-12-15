@@ -276,6 +276,16 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
     setSamEncoding(true);
     setSamCandidates([]);
     setSamHover(null);
+    // Los puntos, la caja y la predicción del refinamiento son de la imagen
+    // anterior: aceptarlos aquí creaba una anotación con geometría ajena.
+    // (el modo refinamiento se deja como estaba: solo se vacía su contenido)
+    useSamStore.setState({
+      refinePoints: [],
+      refineBbox: null,
+      refinePrediction: null,
+      refineActiveIdx: 0,
+      refineRunning: false,
+    });
     samEncodeImage(projectId, currentImageId)
       .catch((err) => {
         if (!cancelled) console.error('[SAM] encode_image falló:', err);
@@ -2075,6 +2085,7 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
 
         {/* SAM refine layer (PR7): captura mouse para puntos+bbox+preview */}
         <SamRefineLayer
+          imageId={currentImageId}
           imageWidth={konvaImage.width}
           imageHeight={konvaImage.height}
           imageOffsetX={imageOffset.x}

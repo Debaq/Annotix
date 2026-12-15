@@ -456,6 +456,16 @@ fn restore_one(root: &Path, dir: &Path) -> Result<(String, Option<String>, Vec<S
     let mut pf = if project_json.exists() {
         match io::read_project(&current) {
             Ok(pf) => pf,
+            // Un proyecto cifrado y cerrado no está corrupto: no se toca. Antes se
+            // renombraba su `project.json` y se "reconstruía" vacío.
+            Err(e)
+                if e == io::ERROR_BLOQUEADO || crate::crypto::sesion::hay_vault(&current) =>
+            {
+                return Err(format!(
+                    "El proyecto {} está cifrado: ábrelo con su frase antes de recuperarlo ({})",
+                    dir_name, e
+                ));
+            }
             Err(e) => {
                 // JSON ilegible: respaldarlo y reconstruir desde los archivos.
                 let backup = current.join("project.json.corrupt");

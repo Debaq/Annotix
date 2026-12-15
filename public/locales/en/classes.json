@@ -13,7 +13,7 @@
   "editTitle": "Edit Class",
   "deleteTitle": "Delete Class",
   "deleteQuestion": "What do you want to do with this class?",
-  "deleteWarning": "This class has",
+  "deleteWarning": "Saving will delete everything labelled with the removed classes:\n\n{{list}}\n\nThis cannot be undone. Continue?",
   "annotations": "annotations",
   "deleteAll": "Delete Class and Annotations",
   "name": "Name",
@@ -30,5 +30,7 @@
   "descriptionPlaceholder": "Describe this class…",
   "editDescription": "Description",
   "moveDown": "Move down",
-  "moveUp": "Move up"
+  "moveUp": "Move up",
+  "deleteWarningItem": "{{name}}: {{count}} labels",
+  "saveError": "Could not save the classes: {{error}}"
 }

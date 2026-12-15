@@ -16,7 +16,6 @@ use super::deident::DeidentReport;
 use super::nifti::Eje;
 use super::windowing::{self, Window};
 use crate::store::project_file::{ImageEntry, MedicalInfo};
-use crate::store::safe_path::sanitize_filename;
 use crate::store::state::AppState;
 
 /// Qué pasó al importar un lote.
@@ -136,6 +135,7 @@ impl AppState {
         let mut conservadas: std::collections::BTreeSet<String> = Default::default();
         let mut reducidas: std::collections::BTreeSet<String> = Default::default();
         let mut entradas: Vec<ImageEntry> = Vec::new();
+        let mut avisos_nifti: Vec<String> = Vec::new();
 
         for ruta_txt in rutas {
             let ruta = Path::new(ruta_txt);
@@ -164,7 +164,15 @@ impl AppState {
                     umbral_senal,
                     now,
                 )
-                .map(|(e, saltados)| (e, None, saltados))
+                .map(|(e, saltados, avisos)| {
+                    for a in avisos {
+                        let a = format!("{}: {}", nombre_archivo, a);
+                        if !avisos_nifti.contains(&a) {
+                            avisos_nifti.push(a);
+                        }
+                    }
+                    (e, None, saltados)
+                })
             };
 
             match resultado {
@@ -176,8 +184,13 @@ impl AppState {
                         conservadas.extend(d.kept.iter().cloned());
                         reducidas.extend(d.reduced.iter().cloned());
                         informe.private_tags_removed += d.private_removed;
-                        if informe.warnings.is_empty() {
-                            informe.warnings = d.warnings.clone();
+                        // Los avisos propios de un archivo (texto quemado,
+                        // MONOCHROME1, color) también cuentan: antes sólo se
+                        // guardaban los del primero.
+                        for aviso in &d.warnings {
+                            if !informe.warnings.contains(aviso) {
+                                informe.warnings.push(aviso.clone());
+                            }
                         }
                         if let Some(s) = d.subject_pseudonym {
                             sujetos.insert(s);
@@ -188,6 +201,17 @@ impl AppState {
                 Err(e) => informe.failed.push((nombre_archivo, e)),
             }
         }
+
+        // Los NIfTI no pasan por la deidentificación DICOM, pero sus avisos
+        // (orientación desconocida, 4D) y el del nombre de archivo sí se muestran.
+        if informe.warnings.is_empty() && informe.files_read > 0 {
+            informe.warnings.push(
+                "El nombre original del archivo no se guarda: cada volumen recibe un \
+                 nombre neutro."
+                    .to_string(),
+            );
+        }
+        informe.warnings.extend(avisos_nifti);
 
         informe.images_created = entradas.len();
         informe.subjects = sujetos.into_iter().collect();
@@ -232,7 +256,16 @@ impl AppState {
         let id = uuid::Uuid::new_v4().to_string();
 
         let png = img.a_png()?;
-        let archivo = format!("{}_{}.png", id, sanitize_filename(nombre));
+        // Ni el archivo ni el nombre visible llevan el nombre original: los
+        // exports de hospital se llaman `APELLIDO_NOMBRE_MRN.dcm`, y ese texto
+        // viajaría a `project.json`, a los exports y a P2P.
+        let _ = nombre;
+        let archivo = format!("{}.png", id);
+        let visible = format!(
+            "{}_{}",
+            img.deident.subject_pseudonym.as_deref().unwrap_or("dicom"),
+            &id[..8]
+        );
         std::fs::write(images_dir.join(&archivo), &png)
             .map_err(|e| format!("Error escribiendo la imagen: {}", e))?;
 
@@ -270,7 +303,7 @@ impl AppState {
 
         let entrada = entrada_de_imagen(
             id,
-            nombre.to_string(),
+            visible,
             archivo,
             img.width,
             img.height,
@@ -295,18 +328,17 @@ impl AppState {
         eje: Eje,
         umbral_senal: f64,
         now: f64,
-    ) -> Result<(Vec<ImageEntry>, usize), String> {
+    ) -> Result<(Vec<ImageEntry>, usize, Vec<String>), String> {
         let (cortes, meta, saltados) = super::nifti::leer(ruta, eje, umbral_senal)?;
         let mut salida = Vec::with_capacity(cortes.len());
+        // Nombre neutro del volumen: el del archivo puede llevar datos del
+        // paciente (ver el aviso estándar).
+        let _ = nombre;
+        let volumen = format!("vol-{}", &uuid::Uuid::new_v4().to_string()[..8]);
 
         for corte in cortes {
             let id = uuid::Uuid::new_v4().to_string();
-            let base = format!(
-                "{}_{}_{:04}",
-                sanitize_filename(nombre),
-                corte.axis.como_texto(),
-                corte.index
-            );
+            let base = format!("{}_{}_{:04}", volumen, corte.axis.como_texto(), corte.index);
             let archivo = format!("{}_{}.png", id, base);
 
             let gris = image::GrayImage::from_raw(corte.width, corte.height, corte.gray.clone())
@@ -317,21 +349,22 @@ impl AppState {
             // El NIfTI no trae identificadores de paciente en sus metadatos —por
             // eso no hay informe de deidentificación— pero el nombre del archivo
             // sí puede traerlos, y eso es cosa de quien lo nombró.
-            let valores: Vec<f64> = corte.gray.iter().map(|g| *g as f64).collect();
+            // La copia de 16 bits lleva los valores ORIGINALES del volumen. Antes
+            // se guardaba el gris de 8 bits ya ventaneado, y volver a ventanear
+            // con una ventana en unidades reales dejaba la imagen en negro.
             let (raw_file, slope, intercept) = guardar_crudo(
                 medical_dir,
                 &format!("{}.raw.png", id),
-                &valores,
+                &corte.values,
                 corte.width,
                 corte.height,
             )?;
 
             let info = MedicalInfo {
                 source_format: "nifti".into(),
-                pixel_spacing: meta
-                    .voxel_size
-                    .as_ref()
-                    .map(|v| v.iter().map(|x| *x as f64).collect()),
+                // Espaciado en el plano del corte, `[fila, columna]` en mm, como
+                // en DICOM (antes iban los tres lados del vóxel).
+                pixel_spacing: corte.spacing.map(|s| s.to_vec()),
                 window_center: Some(corte.window.center),
                 window_width: Some(corte.window.width),
                 window_from_file: false,
@@ -345,7 +378,7 @@ impl AppState {
 
             salida.push(entrada_de_imagen(
                 id,
-                format!("{}#{}", nombre, corte.index),
+                base.clone(),
                 archivo,
                 corte.width,
                 corte.height,
@@ -355,7 +388,7 @@ impl AppState {
             ));
         }
 
-        Ok((salida, saltados))
+        Ok((salida, saltados, meta.warnings))
     }
 
     /// Vuelve a renderizar una imagen médica con otra ventana.

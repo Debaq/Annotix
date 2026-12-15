@@ -297,6 +297,7 @@ pub fn run() {
             commands::project_commands::list_projects,
             commands::project_commands::update_project,
             commands::project_commands::save_classes,
+            commands::project_commands::get_class_usage,
             commands::project_commands::delete_project,
             commands::project_commands::set_project_folder,
             commands::medical_commands::import_medical_files,
@@ -357,10 +358,6 @@ pub fn run() {
             commands::timeseries_commands::delete_timeseries,
             // Storage
             commands::storage_commands::get_storage_info,
-            // File System
-            commands::fs_commands::read_text_file,
-            commands::fs_commands::read_binary_file,
-            commands::fs_commands::write_binary_file,
             // Export
             commands::export_commands::export_dataset,
             // Import

@@ -13,7 +13,7 @@
   "editTitle": "클래스 편집",
   "deleteTitle": "클래스 삭제",
   "deleteQuestion": "이 클래스를 어떻게 하시겠습니까?",
-  "deleteWarning": "이 클래스에는",
+  "deleteWarning": "저장하면 삭제한 클래스로 라벨링된 항목이 모두 삭제됩니다:\n\n{{list}}\n\n되돌릴 수 없습니다. 계속할까요?",
   "annotations": "주석이 있습니다",
   "deleteAll": "클래스와 주석 모두 삭제",
   "name": "이름",
@@ -30,5 +30,7 @@
   "descriptionPlaceholder": "이 클래스를 설명하세요…",
   "editDescription": "설명",
   "moveDown": "아래로 이동",
-  "moveUp": "위로 이동"
+  "moveUp": "위로 이동",
+  "deleteWarningItem": "{{name}}: 라벨 {{count}}개",
+  "saveError": "클래스를 저장하지 못했습니다: {{error}}"
 }

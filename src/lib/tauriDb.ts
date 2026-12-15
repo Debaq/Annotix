@@ -153,11 +153,17 @@ export async function setProjectFolder(projectId: string, folder: string | null)
 
 // ─── Image Commands ──────────────────────────────────────────────────────────
 
+/** Resultado de una subida por lote: las que entraron y las que fallaron. */
+export interface UploadReport {
+  ids: string[];
+  failed: { file: string; error: string }[];
+}
+
 export async function uploadImages(
   projectId: string,
   filePaths: string[]
-): Promise<string[]> {
-  return invoke<string[]>('upload_images', { projectId, filePaths });
+): Promise<UploadReport> {
+  return invoke<UploadReport>('upload_images', { projectId, filePaths });
 }
 
 export async function uploadImageBytes(
@@ -457,7 +463,9 @@ export async function saveAudioAnnotation(
       speakerId: data.speakerId ?? null,
       language: data.language ?? null,
       segments: data.segments ?? null,
-      classId: data.classId ?? null,
+      // `null` explícito = quitar la clase (el backend borra con un negativo;
+      // un `None` significa «no tocar»).
+      classId: data.classId === null ? -1 : (data.classId ?? null),
       events: data.events ?? null,
     },
   });
@@ -825,8 +833,8 @@ export function samEncodeImage(
   return invoke<SamEncodeInfo>('sam_encode_image', { projectId, imageId });
 }
 
-export function samPredict(prompts: SamPrompts): Promise<SamPrediction> {
-  return invoke<SamPrediction>('sam_predict', { prompts });
+export function samPredict(prompts: SamPrompts, imageId?: string | null): Promise<SamPrediction> {
+  return invoke<SamPrediction>('sam_predict', { prompts, imageId: imageId ?? null });
 }
 
 export function samAutoGenerateMasks(

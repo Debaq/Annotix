@@ -70,12 +70,23 @@ pub struct InferenceProgressEvent {
     pub predictions_count: usize,
 }
 
-/// Infiere el tipo de anotación basado en la estructura de data
+/// Infiere el tipo de anotación a partir de la estructura de `data`.
+///
+/// El orden importa: un OBB y unos keypoints también llevan `x, y, width,
+/// height`, así que se mira primero lo que los distingue. Es la única copia de
+/// esta regla: la usan la inferencia y la aceptación de predicciones.
 pub fn infer_annotation_type(data: &serde_json::Value) -> String {
-    if data.get("points").is_some() {
-        "polygon".to_string()
-    } else if data.get("angle").is_some() {
+    let tiene = |k: &str| data.get(k).is_some();
+    if tiene("labels") {
+        "classification".to_string()
+    } else if tiene("skeletonType") || tiene("keypoints") {
+        "keypoints".to_string()
+    } else if tiene("rotation") || tiene("angle") {
         "obb".to_string()
+    } else if tiene("base64png") {
+        "mask".to_string()
+    } else if tiene("points") {
+        "polygon".to_string()
     } else {
         "bbox".to_string()
     }

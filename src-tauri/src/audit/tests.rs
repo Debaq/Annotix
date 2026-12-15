@@ -429,3 +429,65 @@ fn sin_la_frase_el_registro_no_se_lee_ni_se_escribe() {
     assert!(verify::verify_project(tmp.path()).is_err());
     assert!(log::record(tmp.path(), "proj-1", events::LOG_OPENED, serde_json::json!({})).is_err());
 }
+
+#[test]
+fn una_linea_intermedia_corrupta_no_trunca_el_registro_cifrado() {
+    let tmp = proyecto_cifrado();
+    for _ in 0..4 {
+        registrar(tmp.path(), events::LOG_OPENED, serde_json::json!({}));
+    }
+    log::close(tmp.path());
+    let path = tmp.path().join(log::FILE_NAME);
+    let mut lineas: Vec<String> = std::fs::read_to_string(&path)
+        .unwrap()
+        .lines()
+        .map(String::from)
+        .collect();
+    // Se rompe una línea del medio (la 2.ª de eventos): las de detrás no pueden caer.
+    lineas[2] = lineas[2].chars().rev().collect();
+    std::fs::write(&path, lineas.join("\n") + "\n").unwrap();
+    let antes = std::fs::read(&path).unwrap();
+
+    assert!(log::record(tmp.path(), "p", events::LOG_OPENED, serde_json::json!({})).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), antes, "el archivo no debe cambiar");
+    crate::crypto::sesion::bloquear(tmp.path());
+}
+
+#[test]
+fn una_clave_equivocada_no_reduce_el_registro_cifrado() {
+    let tmp = proyecto_cifrado();
+    for _ in 0..3 {
+        registrar(tmp.path(), events::LOG_OPENED, serde_json::json!({}));
+    }
+    log::close(tmp.path());
+    crate::crypto::sesion::bloquear(tmp.path());
+    let path = tmp.path().join(log::FILE_NAME);
+    let antes = std::fs::read(&path).unwrap();
+
+    // Otro vault (otra clave) en el mismo directorio.
+    let (otro, _) = crate::crypto::vault::Vault::crear("otra frase distinta y larga", "x").unwrap();
+    otro.escribir(tmp.path()).unwrap();
+    crate::crypto::sesion::abrir_con_frase(tmp.path(), "otra frase distinta y larga").unwrap();
+
+    assert!(log::record(tmp.path(), "p", events::LOG_OPENED, serde_json::json!({})).is_err());
+    assert_eq!(std::fs::read(&path).unwrap(), antes);
+    crate::crypto::sesion::bloquear(tmp.path());
+}
+
+#[test]
+fn la_ultima_linea_a_medias_se_aparta_y_se_declara() {
+    let tmp = proyecto_cifrado();
+    registrar(tmp.path(), events::LOG_OPENED, serde_json::json!({}));
+    log::close(tmp.path());
+    let path = tmp.path().join(log::FILE_NAME);
+    let mut f = std::fs::OpenOptions::new().append(true).open(&path).unwrap();
+    f.write_all(b"AAAAmedia").unwrap();
+    drop(f);
+
+    registrar(tmp.path(), events::LOG_OPENED, serde_json::json!({}));
+    let apartado = std::fs::read(tmp.path().join("audit.jsonl.discarded")).unwrap();
+    assert_eq!(apartado, b"AAAAmedia");
+    let informe = verify::verify_project(tmp.path()).unwrap();
+    assert!(informe.valid, "{:?}", informe.errors);
+    crate::crypto::sesion::bloquear(tmp.path());
+}

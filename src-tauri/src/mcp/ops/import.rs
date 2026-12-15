@@ -55,6 +55,19 @@ fn rutas_de_csv(csv_path: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(out)
 }
 
+/// Extensión de imagen y cabecera legible, comprobadas antes de hashear o enlazar.
+pub(crate) fn validar_imagen(p: &Path) -> Result<(), String> {
+    let ok_ext = p
+        .extension()
+        .and_then(|x| x.to_str())
+        .map_or(false, |x| EXTS.contains(&x.to_lowercase().as_str()));
+    if !ok_ext {
+        return Err(format!("{}: no es una imagen (extensión)", p.display()));
+    }
+    image::image_dimensions(p).map_err(|e| format!("{}: no es una imagen válida: {}", p.display(), e))?;
+    Ok(())
+}
+
 pub fn images(state: &AppState, a: &Value) -> Result<Value, String> {
     let id = proyecto(state, a)?;
     let modo = opt_str(a, "mode").unwrap_or("copy");
@@ -76,6 +89,12 @@ pub fn images(state: &AppState, a: &Value) -> Result<Value, String> {
     let (mut nuevas, mut omitidas, mut errores) = (Vec::<(PathBuf, String)>::new(), 0usize, Vec::<String>::new());
     let mut vistos = std::collections::HashSet::new();
     for r in &rutas {
+        // Solo imágenes de verdad, en ambos caminos (dir y CSV): un CSV podía
+        // apuntar a `~/.ssh/id_ed25519` y su sha256 acababa en mcp.json.
+        if let Err(e) = validar_imagen(r) {
+            errores.push(e);
+            continue;
+        }
         match sha256_archivo(r) {
             Err(e) => errores.push(e),
             Ok(h) => {
@@ -132,11 +151,13 @@ fn enlazar(
         let nombre = origen.file_name().and_then(|n| n.to_str()).unwrap_or("img").to_string();
         let iid = uuid::Uuid::new_v4().to_string();
         let file = format!("{}_{}", iid, nombre);
+        // Dimensiones ANTES de crear el enlace: si no es imagen no queda un
+        // symlink huérfano en images/ que luego sirvan el web o los exports.
+        let (w, h) = image::image_dimensions(&abs).map_err(|e| format!("{}: {}", nombre, e))?;
         #[cfg(unix)]
         std::os::unix::fs::symlink(&abs, images_dir.join(&file)).map_err(|e| e.to_string())?;
         #[cfg(not(unix))]
         return Err("mode=symlink sólo está disponible en Unix; usa mode=copy".into());
-        let (w, h) = image::image_dimensions(&abs).map_err(|e| format!("{}: {}", nombre, e))?;
         entradas.push(ImageEntry {
             id: iid,
             name: nombre,
@@ -168,6 +189,7 @@ fn enlazar(
 pub fn delete_images(state: &AppState, a: &Value) -> Result<Value, String> {
     exigir_confirm(a, "Borrar imágenes")?;
     let id = proyecto(state, a)?;
+    super::exigir_no_colaborador(state, &id, "Borrar imágenes")?;
     let ids: Vec<String> = a
         .get("image_ids")
         .and_then(|v| v.as_array())

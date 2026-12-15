@@ -18,7 +18,7 @@ export const imageService = {
   /**
    * Upload múltiple desde file paths nativos (post file picker)
    */
-  async uploadFromPaths(projectId: string, filePaths: string[]): Promise<string[]> {
+  async uploadFromPaths(projectId: string, filePaths: string[]): Promise<tauriDb.UploadReport> {
     return await tauriDb.uploadImages(projectId, filePaths);
   },
 

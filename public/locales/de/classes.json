@@ -13,7 +13,7 @@
   "editTitle": "Klasse bearbeiten",
   "deleteTitle": "Klasse löschen",
   "deleteQuestion": "Was möchtest du mit dieser Klasse tun?",
-  "deleteWarning": "Diese Klasse hat",
+  "deleteWarning": "Beim Speichern wird alles gelöscht, was mit den entfernten Klassen beschriftet ist:\n\n{{list}}\n\nDas kann nicht rückgängig gemacht werden. Fortfahren?",
   "annotations": "Annotationen",
   "deleteAll": "Klasse und Annotationen löschen",
   "name": "Name",
@@ -30,5 +30,7 @@
   "descriptionPlaceholder": "Beschreiben Sie diese Klasse…",
   "editDescription": "Beschreibung",
   "moveDown": "Nach unten",
-  "moveUp": "Nach oben"
+  "moveUp": "Nach oben",
+  "deleteWarningItem": "{{name}}: {{count}} Beschriftungen",
+  "saveError": "Die Klassen konnten nicht gespeichert werden: {{error}}"
 }

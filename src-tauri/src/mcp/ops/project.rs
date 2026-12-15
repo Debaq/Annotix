@@ -179,6 +179,7 @@ pub fn status(state: &AppState, a: &Value) -> Result<Value, String> {
 pub fn delete(state: &AppState, a: &Value) -> Result<Value, String> {
     exigir_confirm(a, "Borrar un proyecto")?;
     let id = proyecto(state, a)?;
+    super::exigir_no_colaborador(state, &id, "Borrar el proyecto")?;
     let nombre = state.with_project(&id, |pf| pf.name.clone())?;
     let linea = json!({"t": chrono::Utc::now().to_rfc3339(), "actor": super::ACTOR,
                        "tool": "project_delete", "project_id": id, "name": nombre});

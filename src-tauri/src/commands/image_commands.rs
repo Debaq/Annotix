@@ -2,7 +2,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::p2p::node::P2pState;
 use crate::p2p::P2pPermission;
-use crate::store::images::{ConversionReport, ImageResponse};
+use crate::store::images::{ConversionReport, ImageResponse, UploadReport};
 use crate::store::project_file::AnnotationEntry;
 use crate::store::AppState;
 
@@ -13,7 +13,7 @@ pub async fn upload_images(
     app: AppHandle,
     project_id: String,
     file_paths: Vec<String>,
-) -> Result<Vec<String>, String> {
+) -> Result<UploadReport, String> {
     p2p.check_permission(&project_id, P2pPermission::UploadData)
         .await?;
     let _ = state;
@@ -22,7 +22,7 @@ pub async fn upload_images(
     let project_id_clone = project_id.clone();
     let file_paths_clone = file_paths.clone();
     let app_for_state = app.clone();
-    let ids = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<String>, String> {
+    let report = tauri::async_runtime::spawn_blocking(move || -> Result<UploadReport, String> {
         let state = app_for_state.state::<AppState>();
         // Throttle ~10 eventos/seg para uploads masivos. Siempre emite primer
         // y último ítem para que el usuario vea inicio y fin.
@@ -31,7 +31,7 @@ pub async fn upload_images(
                 .checked_sub(std::time::Duration::from_secs(1))
                 .unwrap_or_else(std::time::Instant::now),
         );
-        state.upload_images_with_progress(
+        state.upload_images_report(
             &project_id_clone,
             &file_paths_clone,
             move |current, total, name| {
@@ -54,14 +54,17 @@ pub async fn upload_images(
     })
     .await
     .map_err(|e| format!("Join error: {}", e))??;
-    let _ = app.emit(
-        "db:images-changed",
-        serde_json::json!({
-            "projectId": &project_id,
-            "action": "added",
-            "imageIds": &ids,
-        }),
-    );
+    let ids = report.ids.clone();
+    if !ids.is_empty() {
+        let _ = app.emit(
+            "db:images-changed",
+            serde_json::json!({
+                "projectId": &project_id,
+                "action": "added",
+                "imageIds": &ids,
+            }),
+        );
+    }
 
     // Sincronizar imágenes nuevas al doc P2P si hay sesión activa
     let has_session = p2p.get_session_info(&project_id).await.is_some();
@@ -83,7 +86,7 @@ pub async fn upload_images(
         }
     }
 
-    Ok(ids)
+    Ok(report)
 }
 
 #[tauri::command]
@@ -257,15 +260,20 @@ pub async fn save_annotations(
     // guardado acaba de fusionar. El payload del cliente no la trae, y el par que
     // lo recibe escribe lo que le llega: publicarlo borraba origen, modelo y
     // revisión en el otro lado sin que nada avisara.
-    let escritas = state.save_annotations(&project_id, &image_id, &annotations)?;
-    let _ = app.emit(
-        "db:images-changed",
-        serde_json::json!({
-            "projectId": &project_id,
-            "action": "updated",
-            "imageIds": [&image_id],
-        }),
-    );
+    let (escritas, hubo_cambio) =
+        state.save_annotations_informe(&project_id, &image_id, &annotations)?;
+    // Sin cambios no hay nada que refrescar: el guardado también se dispara al
+    // cambiar de imagen y cada evento recarga toda la lista en varios hooks.
+    if hubo_cambio {
+        let _ = app.emit(
+            "db:images-changed",
+            serde_json::json!({
+                "projectId": &project_id,
+                "action": "updated",
+                "imageIds": [&image_id],
+            }),
+        );
+    }
 
     // Sincronizar anotaciones al doc P2P si hay sesión activa
     let has_session = p2p.get_session_info(&project_id).await.is_some();

@@ -24,6 +24,45 @@ Fecha: 2026-12-15. Versión auditada: 2.11.0 más los commits `6c2c173` y `8eb9e
 
 Varios hallazgos aparecen en dos informes (el id de clase reutilizado, el hilo de nube, el alcance de Tauri, las claves de nube), así que el número de problemas distintos es algo menor que 195.
 
+## Estado de la reparación (2026-12-15, sin commitear)
+
+Qué se comprobó: `cargo test --lib` (636 pasan, 0 fallan, 37 ignorados que necesitan Python), `tsc --noEmit`, `eslint src --max-warnings 0` y `pnpm build`. **Nada se probó con la app en marcha**, ni P2P entre dos máquinas, ni un entrenamiento real, ni un DICOM o NIfTI de hospital.
+
+Los números son los de cada informe. «Parcial» quiere decir que una parte del hallazgo sigue abierta.
+
+| Informe | Reparado | Parcial | Sin reparar |
+|---|---|---|---|
+| 01 Entrenamiento | 1–8 (tarea de segmentación por instancias, trabajos huérfanos, cancelación y sondeo en nube, nombres de imagen repetidos, un solo traductor de configuración, doble aumentación, barajado), 9 | 14 (comillas en `data.yaml`; los nombres de clase siguen usándose como carpeta en clasificación) | 10–13, 15–25 |
+| 02 Almacenamiento | 1, 2, 3, 4, 6, 13, 16, 21 | 5 (falta `save_tts_recording`), 10 (hay `sync_all`; no hay copia `.bak`) | 7, 8, 9, 11, 12, 14, 15, 17–20, 22 |
+| 03 P2P | 2, 14, 15, 21 | — | 1, 3–13, 16–20, 22, 23 |
+| 04 Inferencia y SAM | 1, 3, 4, 7 | 2 (sin `eval` ni inyección; el `.pt` sigue siendo pickle sin validar), 5 (ONNX con CLAHE/fundus se rechaza con un error que manda al `.pt`; no se implementó el preprocesado en ONNX) | 6 (letterbox), 8–25 |
+| 05 Importación y exportación | 1–9 (YOLO, COCO y máscaras con ida y vuelta, índices densos, fondos, escritura a `.part`), 10, 11, 14, 18 | 19 (`data.yaml` avisa de que no hay partición; sigue apuntando val a train), 23 (nombres únicos en el dataset de entrenamiento; no revisado en la aumentación desde la galería) | 12, 13, 15–17, 20–22, 24, 25; los avisos de importación se calculan pero no se muestran en la interfaz |
+| 06 Audio, series, tabular, médico | 1–7, 9–12, 17, 27 | — | 8, 13–16, 18–26, 28 |
+| 07 Vídeo, galería, proyectos | 3–6, 8, 10, 11, 14, 17, 19, 22 | 7, 12, 13, 16, 21, 24 | 9, 15, 18, 20, 23 |
+| 08 Seguridad | 2, 3, 6, 8, 11, 15, 16, 17, 22, 23 | 5 (sin `fs` remove/rename; **la CSP sigue en `null`** y el ámbito de `fs`/asset sigue amplio), 9, 10, 12, 14, 19, 20, 21 | 1, 4, 7, 13, 18 |
+
+### Cambios de comportamiento que hay que conocer antes de publicar
+
+- **Máscaras U-Net:** el PNG guarda el índice de clase (0 = fondo, i+1 = clase en la posición i). Un dataset exportado con una versión anterior no se lee igual.
+- **Reparto con semilla explícita:** usa un barajado nuevo; el reparto cambia respecto de la versión anterior con la misma semilla. Con la semilla derivada del proyecto (el caso por defecto) no cambia.
+- **Inferencia ONNX** de un modelo entrenado con CLAHE o recorte de fondo de ojo devuelve un error en vez de inferir sin ese preprocesado.
+- **Relanzar la inferencia** ya no borra las anotaciones de IA revisadas.
+- **NIfTI:** los cortes salen en convención radiológica (derecha del paciente a la izquierda de la imagen) y el índice de corte se cuenta sobre el eje anatómico. Un volumen importado antes y vuelto a importar ahora puede salir girado o espejado respecto del anterior: las anotaciones hechas sobre la importación vieja no valen para la nueva.
+- **DICOM:** MONOCHROME1 se invierte, el color se pasa a grises, `ProtocolName` ya no se guarda y la imagen recibe un nombre neutro en vez del nombre del archivo.
+- **MCP:** las herramientas destructivas exigen además `ANNOTIX_MCP_ALLOW_DESTRUCTIVE=1` al registrar el servidor, y `export` no sobrescribe un archivo existente.
+- **Cifrado:** quitar una frase pide la frase de otra ranura. Un `audit.jsonl` con una línea que no descifra ya no se trunca: la escritura falla y el archivo queda intacto.
+- **Vídeo:** borrar un track borra también sus cajas ya consolidadas; Supr sobre el único keyframe ya no borra el track.
+- **Clases:** borrar una clase con anotaciones pide confirmación con el recuento de lo que se pierde.
+- **Editor tabular:** carga la tabla entera antes de editar (antes guardaba solo las 100 primeras filas y truncaba el CSV).
+
+### Lo más importante que sigue abierto
+
+- **P2P (03):** casi todo el informe. Reparto de trabajo que asigna todo al anfitrión, reglas y roles congelados en los colaboradores, clases que no se sincronizan, borrados que reaparecen, escrituras sin verificar el rol. Tocan el protocolo y no se pueden comprobar sin dos nodos.
+- **Cifrado (08-1, 02-15):** audio, tabular, vídeo y miniaturas de un proyecto cifrado se escriben en claro.
+- **CSP y ámbito de Tauri (08-5, 02-7):** hay una política propuesta pero sin aplicar, porque no se pudo probar que la app arranque con ella.
+- **Claves de nube (08-7)** y **`.pt` como pickle (04-2)**.
+- **Letterbox en ONNX (04-6):** las imágenes no cuadradas entran deformadas al modelo.
+
 ## Lo más grave, por tema
 
 Entre paréntesis, informe y número de hallazgo.

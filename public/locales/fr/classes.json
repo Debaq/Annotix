@@ -13,7 +13,7 @@
   "editTitle": "Modifier la Classe",
   "deleteTitle": "Supprimer la Classe",
   "deleteQuestion": "Que souhaitez-vous faire avec cette classe ?",
-  "deleteWarning": "Cette classe a",
+  "deleteWarning": "L'enregistrement supprimera tout ce qui est étiqueté avec les classes retirées :\n\n{{list}}\n\nCette action est irréversible. Continuer ?",
   "annotations": "annotations",
   "deleteAll": "Supprimer la Classe et les Annotations",
   "name": "Nom",
@@ -30,5 +30,7 @@
   "descriptionPlaceholder": "Décrivez cette classe…",
   "editDescription": "Description",
   "moveDown": "Descendre",
-  "moveUp": "Monter"
+  "moveUp": "Monter",
+  "deleteWarningItem": "{{name}} : {{count}} étiquettes",
+  "saveError": "Impossible d'enregistrer les classes : {{error}}"
 }

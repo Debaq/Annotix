@@ -594,7 +594,7 @@ pub async fn doc_to_project_metadata(
         let key = String::from_utf8_lossy(entry.key()).to_string();
 
         let parts: Vec<&str> = key.split('/').collect();
-        if parts.len() >= 3 && parts[0] == "images" {
+        if parts.len() >= 3 && parts[0] == "images" && crate::store::state::id_de_proyecto_valido(parts[1]) {
             let img_id = parts[1].to_string();
             let field = parts[2].to_string();
 
@@ -635,7 +635,7 @@ pub async fn doc_to_project_metadata(
         let entry = entry.map_err(|e| format!("Error en stream de videos: {}", e))?;
         let key = String::from_utf8_lossy(entry.key()).to_string();
         let parts: Vec<&str> = key.split('/').collect();
-        if parts.len() >= 3 && parts[0] == "videos" {
+        if parts.len() >= 3 && parts[0] == "videos" && crate::store::state::id_de_proyecto_valido(parts[1]) {
             let content = read_entry_bytes(&entry, blobs).await?;
             video_data
                 .entry(parts[1].to_string())
@@ -656,7 +656,7 @@ pub async fn doc_to_project_metadata(
         let entry = entry.map_err(|e| format!("Error en stream de series: {}", e))?;
         let key = String::from_utf8_lossy(entry.key()).to_string();
         let parts: Vec<&str> = key.split('/').collect();
-        if parts.len() >= 3 && parts[0] == "timeseries" {
+        if parts.len() >= 3 && parts[0] == "timeseries" && crate::store::state::id_de_proyecto_valido(parts[1]) {
             let content = read_entry_bytes(&entry, blobs).await?;
             ts_data
                 .entry(parts[1].to_string())
@@ -1765,7 +1765,7 @@ pub fn start_doc_watcher(
                     if key.starts_with("images/") && key.ends_with("/meta") {
                         // Nueva imagen subida por un peer remoto
                         let parts: Vec<&str> = key.split('/').collect();
-                        if parts.len() == 3 && !project_id.is_empty() {
+                        if parts.len() == 3 && !project_id.is_empty() && crate::store::state::id_de_proyecto_valido(parts[1]) {
                             let image_id = parts[1].to_string();
                             // Procesar en una tarea aparte con reintentos: el contenido de la
                             // entrada `meta` (la entrada llega por gossip antes que su blob) puede
@@ -1888,7 +1888,9 @@ pub fn start_doc_watcher(
                         // reemplaza la lista completa: es lo que publica el otro
                         // lado y evita fusionar keyframe a keyframe.
                         let parts: Vec<&str> = key.split('/').collect();
-                        if parts.len() == 3 {
+                        // El id viene de la clave que escribió el par: sin separadores
+                        // ni `..` antes de usarlo en una ruta.
+                        if parts.len() == 3 && crate::store::state::id_de_proyecto_valido(parts[1]) {
                             let video_id = parts[1].to_string();
                             let content_hash = entry.content_hash();
                             let pid = project_id.clone();
@@ -1928,7 +1930,9 @@ pub fn start_doc_watcher(
                     } else if key.starts_with("timeseries/") {
                         // Serie temporal nueva o modificada por un peer remoto.
                         let parts: Vec<&str> = key.split('/').collect();
-                        if parts.len() == 3 {
+                        // El id viene de la clave que escribió el par: sin separadores
+                        // ni `..` antes de usarlo en una ruta.
+                        if parts.len() == 3 && crate::store::state::id_de_proyecto_valido(parts[1]) {
                             let ts_id = parts[1].to_string();
                             let field = parts[2].to_string();
                             let content_hash = entry.content_hash();
@@ -2080,7 +2084,9 @@ pub fn start_doc_watcher(
                         }
                     } else if key.starts_with("images/") && key.ends_with("/annots") {
                         let parts: Vec<&str> = key.split('/').collect();
-                        if parts.len() == 3 {
+                        // El id viene de la clave que escribió el par: sin separadores
+                        // ni `..` antes de usarlo en una ruta.
+                        if parts.len() == 3 && crate::store::state::id_de_proyecto_valido(parts[1]) {
                             let image_id = parts[1].to_string();
                             let content_hash = entry.content_hash();
                             let from_str = from.to_string();
@@ -2239,7 +2245,9 @@ pub fn start_doc_watcher(
                         }
                     } else if key.starts_with("images/") && key.ends_with("/lock") {
                         let parts: Vec<&str> = key.split('/').collect();
-                        if parts.len() == 3 {
+                        // El id viene de la clave que escribió el par: sin separadores
+                        // ni `..` antes de usarlo en una ruta.
+                        if parts.len() == 3 && crate::store::state::id_de_proyecto_valido(parts[1]) {
                             let _image_id = parts[1];
                             if let Ok(content) = read_entry_bytes(&entry, blobs).await {
                                 if let Ok(lock_info) =
@@ -2297,12 +2305,24 @@ pub fn start_doc_watcher(
                             }
                         }
                     } else if key == "meta/session_closed" {
-                        log::info!("Sesión cerrada por el host");
+                        // La misma clave anuncia el cierre y, con motivo
+                        // `resumed`, la reapertura.
+                        let reanudada = match read_entry_bytes(&entry, blobs).await {
+                            Ok(content) => serde_json::from_slice::<serde_json::Value>(&content)
+                                .ok()
+                                .and_then(|v| v["reason"].as_str().map(|r| r == "resumed"))
+                                .unwrap_or(false),
+                            Err(_) => false,
+                        };
+                        log::info!(
+                            "Sesión {} por el host",
+                            if reanudada { "reanudada" } else { "cerrada" }
+                        );
                         let _ = app_handle.emit(
                             "p2p:host-stopped",
                             serde_json::json!({
                                 "projectId": project_id,
-                                "reason": "host_stopped",
+                                "reason": if reanudada { "resumed" } else { "host_stopped" },
                             }),
                         );
                     } else if key == "meta/rules" {

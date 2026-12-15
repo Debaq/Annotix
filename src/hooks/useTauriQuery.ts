@@ -19,18 +19,23 @@ export function useTauriQuery<T>(
   const mountedRef = useRef(true);
 
   const dataRef = useRef<T | undefined>(undefined);
+  // Contador de petición: solo la última carga lanzada puede aplicar su
+  // resultado. Sin él, una respuesta lenta del contexto anterior (otro vídeo,
+  // otro filtro) llegaba después y pisaba a la nueva.
+  const requestRef = useRef(0);
   const load = useCallback(async () => {
+    const request = ++requestRef.current;
     if (dataRef.current === undefined) setIsLoading(true);
     try {
       const result = await queryFn();
-      if (mountedRef.current) {
+      if (mountedRef.current && request === requestRef.current) {
         dataRef.current = result;
         setData(result);
       }
     } catch (error) {
       console.error('useTauriQuery error:', error);
     } finally {
-      if (mountedRef.current) {
+      if (mountedRef.current && request === requestRef.current) {
         setIsLoading(false);
       }
     }
@@ -39,9 +44,17 @@ export function useTauriQuery<T>(
 
   useEffect(() => {
     mountedRef.current = true;
+    // Los datos anteriores se dejan a la vista mientras llega la respuesta
+    // nueva: vaciarlos aquí hacía parpadear la galería y el canvas en cada
+    // cambio de filtro o de imagen. El contador de petición ya impide que una
+    // respuesta vieja pise a la nueva.
     load();
     return () => {
       mountedRef.current = false;
+      // Invalida cualquier carga en vuelo de esta versión de las dependencias.
+      // (es un contador, no un nodo del DOM: el aviso de la regla no aplica)
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      requestRef.current++;
     };
   }, [load]);
 

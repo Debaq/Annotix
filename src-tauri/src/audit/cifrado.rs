@@ -48,6 +48,12 @@ pub struct Lectura {
     /// manipulada: desde fuera son lo mismo, y por eso esto no se traga en
     /// silencio — el verificador lo declara como cola truncada.
     pub cola_ilegible: bool,
+    /// Lo que sobra tras `bytes_validos` es **solo** una última línea sin `\n`:
+    /// la firma de una escritura que el proceso no terminó. Solo entonces es
+    /// seguro descartarla. Cualquier otra cola (una línea intermedia corrupta,
+    /// una clave equivocada) es historial que no se puede borrar por un fallo de
+    /// descifrado.
+    pub cola_recuperable: bool,
 }
 
 fn cifrador(clave: &ClaveProyecto, sal: &[u8], nombre: &str) -> Result<XChaCha20Poly1305, String> {
@@ -131,6 +137,7 @@ pub fn leer(path: &Path) -> Result<Lectura, String> {
             lineas,
             sal: None,
             cola_ilegible: false,
+            cola_recuperable: true,
         });
     }
 
@@ -154,8 +161,11 @@ pub fn leer(path: &Path) -> Result<Lectura, String> {
     let mut bytes_validos = cabecera.len();
     let mut indice = 0u64;
     let mut cola_ilegible = false;
+    let mut cola_recuperable = true;
     for linea in lineas_disco {
-        // Una línea sin salto es una escritura a medias: no cuenta.
+        // Una línea sin salto es una escritura a medias: no cuenta. Como
+        // `split_inclusive` solo deja sin salto la última, es la única cola que
+        // se puede descartar sin perder historial.
         let Some(texto) = linea.strip_suffix('\n') else {
             cola_ilegible = true;
             break;
@@ -168,7 +178,9 @@ pub fn leer(path: &Path) -> Result<Lectura, String> {
                 indice += 1;
             }
             Err(_) => {
+                // Línea con salto que no descifra: manipulada o clave errónea.
                 cola_ilegible = true;
+                cola_recuperable = false;
                 break;
             }
         }
@@ -180,5 +192,6 @@ pub fn leer(path: &Path) -> Result<Lectura, String> {
         lineas: indice,
         sal: Some(sal),
         cola_ilegible,
+        cola_recuperable,
     })
 }

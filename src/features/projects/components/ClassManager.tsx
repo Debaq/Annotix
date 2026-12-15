@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ClassDefinition } from '@/lib/db';
 import { ClassColorPicker } from './ClassColorPicker';
@@ -29,6 +29,11 @@ export function ClassManager({ classes, onChange }: ClassManagerProps) {
   const [descEditingId, setDescEditingId] = useState<number | null>(null);
   const [descDraft, setDescDraft] = useState('');
 
+  // El id más alto visto mientras el componente está montado, incluidos los de
+  // clases ya borradas del borrador.
+  const highestIdRef = useRef(-1);
+  highestIdRef.current = Math.max(highestIdRef.current, ...classes.map((c) => c.id));
+
   const descEditing = classes.find((c) => c.id === descEditingId) ?? null;
 
   const openDescription = (cls: ClassDefinition) => {
@@ -45,7 +50,12 @@ export function ClassManager({ classes, onChange }: ClassManagerProps) {
   const handleAddClass = () => {
     if (!newClassName.trim()) return;
 
-    const newId = classes.length > 0 ? Math.max(...classes.map((c) => c.id)) + 1 : 0;
+    // El id nuevo nunca repite uno que ya pasó por este borrador. Con
+    // `max(id) + 1` sobre la lista actual, borrar la última clase y añadir otra
+    // le daba a la nueva el id de la borrada, y al guardar heredaba todas sus
+    // anotaciones.
+    const newId = highestIdRef.current + 1;
+    highestIdRef.current = newId;
     const newColor = PRESET_COLORS[classes.length % PRESET_COLORS.length];
 
     onChange([

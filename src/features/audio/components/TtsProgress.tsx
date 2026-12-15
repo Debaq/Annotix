@@ -69,7 +69,14 @@ export function TtsProgress({ projectId, sentences, stats, language = 'English' 
 
     setExporting(true);
     try {
-      await invoke('export_ljspeech', { projectId, outputPath: path });
+      // No existe un comando `export_ljspeech`: LJSpeech es un formato más de
+      // `export_dataset` (antes el botón no hacía nada).
+      await invoke('export_dataset', {
+        projectId,
+        format: 'ljspeech',
+        outputPath: path,
+        normalizeToJpg: false,
+      });
     } catch (err) {
       console.error('Export failed:', err);
     } finally {

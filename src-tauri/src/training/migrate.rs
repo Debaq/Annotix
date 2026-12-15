@@ -340,6 +340,15 @@ fn rewrite_paths(content: &str, marker: &str, new_dataset_dir: &str) -> String {
     out
 }
 
+/// ¿Quedó este trabajo a medias de una sesión anterior?
+///
+/// Al arrancar no hay ningún proceso de entrenamiento vivo, así que un trabajo
+/// local en `training` o en `pending` no va a avanzar nunca. Los de nube no se
+/// tocan: pueden seguir corriendo en el proveedor.
+fn es_huerfano(job: &crate::store::project_file::TrainingJobEntry) -> bool {
+    job.cloud_provider.is_none() && matches!(job.status.as_str(), "training" | "pending")
+}
+
 fn mark_orphan_training_jobs(state: &AppState) {
     let projects = match state.list_projects() {
         Ok(list) => list,
@@ -351,14 +360,15 @@ fn mark_orphan_training_jobs(state: &AppState) {
             Ok(p) => p,
             Err(_) => continue,
         };
-        let has_orphan = pf.training_jobs.iter().any(|j| j.status == "training");
-        if !has_orphan {
+        if !pf.training_jobs.iter().any(es_huerfano) {
             continue;
         }
         let _ = state.with_project_mut(&project_id, |pf| {
             for job in pf.training_jobs.iter_mut() {
-                if job.status == "training" {
+                if es_huerfano(job) {
                     job.status = "failed".to_string();
+                    job.logs
+                        .push("La aplicación se cerró antes de que terminara".to_string());
                 }
             }
         });

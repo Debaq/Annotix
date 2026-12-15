@@ -143,10 +143,11 @@ impl P2pState {
         })?;
 
         log::info!(
-            "Sesión P2P creada: {} (proyecto: {}, código: {})",
+            // El código no se escribe en el log: es la capacidad de escritura
+            // sobre el documento, y quien lea el log podría unirse con ella.
+            "Sesión P2P creada: {} (proyecto: {})",
             session_id,
-            project.name,
-            share_code
+            project.name
         );
 
         Ok(P2pSessionInfo {
@@ -727,6 +728,24 @@ impl P2pState {
         doc.start_sync(vec![])
             .await
             .map_err(|e| format!("Error iniciando sync: {}", e))?;
+
+        // Al pausar se dejó `meta/session_closed` en el documento y nadie lo
+        // quitaba: quien se unía o resincronizaba después seguía viendo «el host
+        // detuvo la sesión» y se quedaba en solo lectura. Al reanudar se
+        // sobrescribe con el motivo `resumed`, que el watcher lee como apertura.
+        if is_host {
+            let reabierta = serde_json::json!({
+                "timestamp": chrono::Utc::now().timestamp_millis(),
+                "reason": "resumed",
+            });
+            let _ = doc
+                .set_bytes(
+                    author,
+                    b"meta/session_closed".to_vec(),
+                    serde_json::to_vec(&reabierta).unwrap_or_default(),
+                )
+                .await;
+        }
 
         // Generar NUEVO ticket con addresses actuales del endpoint
         let new_ticket = doc

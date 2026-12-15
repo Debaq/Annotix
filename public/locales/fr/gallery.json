@@ -36,5 +36,7 @@
   "expand": "Agrandir la galerie (G)",
   "hide": "Masquer la galerie",
   "show": "Afficher la galerie (G)",
-  "toggleMode": "Galerie compacte (G)"
+  "toggleMode": "Galerie compacte (G)",
+  "uploadFailed": "{{failed}} images n'ont pas pu être importées ({{ok}} ont été ajoutées)",
+  "uploadFailedAll": "Le projet a été créé, mais les images initiales n'ont pas pu être importées"
 }

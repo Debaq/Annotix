@@ -28,5 +28,6 @@
   "title": "静态加密",
   "tooShort": "太短：最少八个字符，一句长短语胜过一个怪异的密码。",
   "unlock": "解锁",
-  "working": "正在加密…"
+  "working": "正在加密…",
+  "removeSlotPassphrase": "另一个密钥槽的口令（删除时需要）"
 }

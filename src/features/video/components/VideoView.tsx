@@ -1,7 +1,11 @@
+import { isTypingTarget } from '../../core/utils/isTypingTarget';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useUIStore } from '../../core/store/uiStore';
+import { useRedirectIfMissing } from '../../core/hooks/useRedirectIfMissing';
+import { videoService } from '../services/videoService';
+import { useValidActiveClass } from '../../core/hooks/useValidActiveClass';
 import { useCurrentProject } from '../../projects/hooks/useCurrentProject';
 import { useCurrentVideo } from '../hooks/useCurrentVideo';
 import { useVideoNavigation } from '../hooks/useVideoNavigation';
@@ -18,7 +22,7 @@ import { ManageClassesDialog } from '../../projects/components/ManageClassesDial
 import { useClassCounts } from '../../projects/hooks/useClassCounts';
 import { cn } from '@/lib/utils';
 import { CLASS_SHORTCUTS } from '../../core/constants';
-import { matchesShortcut } from '../../core/utils/matchShortcut';
+import { matchesShortcut, pisaUnAtajoDeHerramienta } from '../../core/utils/matchShortcut';
 
 export function VideoView() {
   const { projectId, videoId } = useParams();
@@ -97,20 +101,26 @@ export function VideoView() {
     if (videoId) setCurrentVideoId(videoId);
   }, [projectId, videoId, setCurrentProjectId, setCurrentVideoId]);
 
-  // Initialize active class
-  useEffect(() => {
-    if (project && project.classes.length > 0 && activeClassId === null) {
-      setActiveClassId(project.classes[0].id);
-    }
-  }, [project, activeClassId, setActiveClassId]);
+  // Clase activa válida tras cambios de clases
+  useValidActiveClass(project?.classes);
+
+  // Proyecto o vídeo inexistente: volver a la lista en vez de un spinner eterno.
+  useRedirectIfMissing(
+    async () =>
+      !projectId ||
+      !videoId ||
+      (await videoService.get(projectId, videoId)) !== null,
+    [projectId, videoId],
+    ['db:videos-changed', 'db:projects-changed']
+  );
 
   // Keyboard shortcuts for video
   useEffect(() => {
     const { setActiveTool } = useUIStore.getState();
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't handle if typing in input
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      // No actuar al escribir en un campo ni con un diálogo abierto
+      if (isTypingTarget(e)) return;
 
       const { currentVideoId, activeClassId } = useUIStore.getState();
       if (!currentVideoId) return;
@@ -120,7 +130,7 @@ export function VideoView() {
       // Class selection shortcuts (numbers/letters)
       if (!e.ctrlKey && !e.metaKey) {
         const classIndex = CLASS_SHORTCUTS.indexOf(key);
-        if (classIndex !== -1 && project?.classes[classIndex]) {
+        if (classIndex !== -1 && project?.classes[classIndex] && !pisaUnAtajoDeHerramienta(e)) {
           e.preventDefault();
           setActiveClassId(project.classes[classIndex].id);
           return;

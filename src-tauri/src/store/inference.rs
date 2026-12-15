@@ -356,7 +356,7 @@ impl AppState {
                             // autogeneró.
                             let annotation = AnnotationEntry {
                                 id: uuid::Uuid::new_v4().to_string(),
-                                annotation_type: infer_annotation_type(&pred.data),
+                                annotation_type: crate::inference::infer_annotation_type(&pred.data),
                                 class_id,
                                 data: pred.data.clone(),
                                 source: "ai".to_string(),
@@ -429,19 +429,3 @@ impl AppState {
     }
 }
 
-/// Infiere el tipo de anotación basado en la estructura de data
-fn infer_annotation_type(data: &serde_json::Value) -> String {
-    if data.get("points").is_some() {
-        "polygon".to_string()
-    } else if data.get("x").is_some()
-        && data.get("y").is_some()
-        && data.get("width").is_some()
-        && data.get("height").is_some()
-    {
-        "bbox".to_string()
-    } else if data.get("angle").is_some() {
-        "obb".to_string()
-    } else {
-        "bbox".to_string()
-    }
-}

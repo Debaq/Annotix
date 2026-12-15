@@ -1,3 +1,4 @@
+import { useUIStore } from '../../core/store/uiStore';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -319,6 +320,8 @@ export function ProjectCard({ project, folders = [] }: ProjectCardProps) {
                       useP2pStore.getState().reset(project.id!);
                     }
                     await deleteProject(project.id!);
+                    // El filtro persistido de un proyecto borrado no se limpiaba nunca.
+                    useUIStore.getState().clearProjectFilter(project.id!);
                   }
                 }}
                 className="text-destructive"

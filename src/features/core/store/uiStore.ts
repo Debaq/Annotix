@@ -20,6 +20,8 @@ export interface ProjectFilters {
   classListSearch?: string;
   classListOnlyUsed?: boolean;
   classListOnlyInImage?: boolean;
+  /** Huella de las clases (id:nombre) con la que se creó `classFilter`. */
+  classSig?: string;
 }
 
 interface UIState {
@@ -91,6 +93,8 @@ interface UIState {
   projectFilters: Record<string, ProjectFilters>;
   setProjectFilter: (projectId: string, patch: Partial<ProjectFilters>) => void;
   clearProjectFilter: (projectId: string) => void;
+  /** Descarta el filtro de clases si las clases del proyecto cambiaron. */
+  syncProjectClasses: (projectId: string, classes: { id: number; name: string }[]) => void;
 }
 
 export const useUIStore = create<UIState>()(
@@ -202,6 +206,28 @@ export const useUIStore = create<UIState>()(
       clearProjectFilter: (projectId) => set((state) => {
         const { [projectId]: _, ...rest } = state.projectFilters;
         return { projectFilters: rest };
+      }),
+      // `save_classes` renumera los ids por posición: un filtro guardado con
+      // ids viejos pasaría a filtrar por otras clases. Si la huella de clases
+      // cambió se descarta el filtro; además se quitan los ids que ya no existen.
+      syncProjectClasses: (projectId, classes) => set((state) => {
+        const sig = classes.map((c) => `${c.id}:${c.name}`).join('|');
+        const prev = state.projectFilters[projectId];
+        if (prev?.classSig === sig) return state;
+        let next: ProjectFilters = { ...prev, classSig: sig };
+        if (next.classFilter) {
+          const existentes = new Set(classes.map((c) => c.id));
+          const ids = next.classFilter.classIds.filter((id) => existentes.has(id));
+          // Sin huella previa (filtro de una versión anterior) solo se puede
+          // comprobar la existencia; con huella distinta los ids ya no valen.
+          if (prev?.classSig !== undefined || ids.length === 0) {
+            const { classFilter: _descartado, ...resto } = next;
+            next = resto;
+          } else {
+            next = { ...next, classFilter: { ...next.classFilter, classIds: ids } };
+          }
+        }
+        return { projectFilters: { ...state.projectFilters, [projectId]: next } };
       }),
     }),
     {

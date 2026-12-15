@@ -89,6 +89,7 @@ pub fn restore_full_project<F: Fn(&str, f64, usize, usize)>(
             classes_count,
             annotations_count,
         },
+        warnings: Vec::new(),
     })
 }
 
@@ -214,7 +215,12 @@ pub fn import_data(
         classes.push(create_class(0, "Default", Some("#FF0000")));
     }
 
-    Ok(ImportData { classes, images })
+    Ok(ImportData {
+        classes,
+        images,
+        warnings: Vec::new(),
+        project_type: None,
+    })
 }
 
 fn parse_tix_annotation(

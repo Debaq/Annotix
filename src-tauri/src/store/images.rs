@@ -115,6 +115,21 @@ pub fn filename_with_format(file_name: &str, target_format: &str) -> String {
     format!("{}.{}", stem, ext)
 }
 
+/// Una imagen del lote de subida que no pudo entrar al proyecto.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct UploadFailure {
+    pub file: String,
+    pub error: String,
+}
+
+/// Resultado de una subida por lote: las que entraron y las que fallaron.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadReport {
+    pub ids: Vec<String>,
+    pub failed: Vec<UploadFailure>,
+}
+
 /// Reporte de conversión retroactiva
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ConversionReport {
@@ -483,18 +498,107 @@ impl AppState {
             return Ok(());
         }
         let now = js_timestamp();
-        self.with_project_mut(project_id, |pf| {
-            pf.images.extend(entries);
-            pf.updated = now;
-        })
+        // Fotogramas cuyo video ya no existe (se borró durante la extracción):
+        // no se confirman y se retiran del disco, porque en project.json quedarían
+        // fuera de la galería pero dentro de exportaciones y entrenamiento.
+        let descartadas = self.with_project_mut_ret(project_id, |pf| {
+            let (ok, huerfanas): (Vec<ImageEntry>, Vec<ImageEntry>) =
+                entries.into_iter().partition(|e| match &e.video_id {
+                    Some(v) => pf.videos.iter().any(|x| &x.id == v),
+                    None => true,
+                });
+            if !ok.is_empty() {
+                pf.images.extend(ok);
+                pf.updated = now;
+            }
+            huerfanas
+        })?;
+        if !descartadas.is_empty() {
+            let images_dir = self.project_images_dir(project_id)?;
+            let thumbs_dir = self.project_thumbnails_dir(project_id)?;
+            for e in &descartadas {
+                let _ = std::fs::remove_file(images_dir.join(&e.file));
+                let _ = std::fs::remove_file(thumbs_dir.join(format!("{}.jpg", e.id)));
+            }
+            return Err("El video ya no existe: fotogramas descartados".to_string());
+        }
+        Ok(())
     }
 
+    /// Sube un lote y acepta las imágenes buenas aunque otras fallen: devuelve los
+    /// ids de las que entraron y la lista de las que no (con su motivo). Los
+    /// archivos que dejó a medias una imagen fallida se borran.
+    pub fn upload_images_report<F: Fn(usize, usize, &str) + Send + Sync>(
+        &self,
+        project_id: &str,
+        file_paths: &[String],
+        on_progress: F,
+    ) -> Result<UploadReport, String> {
+        let (resultados, now) = self.procesar_lote(project_id, file_paths, on_progress)?;
+        let mut entradas = Vec::with_capacity(resultados.len());
+        let mut failed = Vec::new();
+        for (ruta, r) in resultados {
+            match r {
+                Ok(e) => entradas.push(e),
+                Err(error) => failed.push(UploadFailure { file: ruta, error }),
+            }
+        }
+        let ids: Vec<String> = entradas.iter().map(|e| e.id.clone()).collect();
+        if !entradas.is_empty() {
+            self.with_project_mut(project_id, |pf| {
+                pf.images.extend(entradas);
+                pf.updated = now;
+            })?;
+        }
+        Ok(UploadReport { ids, failed })
+    }
+
+    /// Variante estricta (MCP): o entra todo el lote o no entra nada. Si una
+    /// imagen falla se borran también los archivos de las que sí se copiaron,
+    /// para no dejar huérfanos, y se devuelve el primer error. Conserva la
+    /// correspondencia ruta↔id que necesita quien la llama.
     pub fn upload_images_with_progress<F: Fn(usize, usize, &str) + Send + Sync>(
         &self,
         project_id: &str,
         file_paths: &[String],
         on_progress: F,
     ) -> Result<Vec<String>, String> {
+        let (resultados, now) = self.procesar_lote(project_id, file_paths, on_progress)?;
+        let images_dir = self.project_images_dir(project_id)?;
+        let mut nuevas = Vec::with_capacity(resultados.len());
+        let mut primer_error: Option<String> = None;
+        for (_, r) in resultados {
+            match r {
+                Ok(e) => nuevas.push(e),
+                Err(e) => {
+                    primer_error.get_or_insert(e);
+                }
+            }
+        }
+        if let Some(e) = primer_error {
+            for entrada in &nuevas {
+                let _ = std::fs::remove_file(images_dir.join(&entrada.file));
+            }
+            return Err(e);
+        }
+        let ids: Vec<String> = nuevas.iter().map(|e| e.id.clone()).collect();
+        self.with_project_mut(project_id, |pf| {
+            pf.images.extend(nuevas);
+            pf.updated = now;
+        })?;
+        Ok(ids)
+    }
+
+    /// Copia/convierte cada archivo del lote (en paralelo) sin tocar project.json.
+    /// Devuelve, por ruta y en el mismo orden, la entrada o el error; cada imagen
+    /// fallida limpia sus propios archivos parciales.
+    #[allow(clippy::type_complexity)]
+    fn procesar_lote<F: Fn(usize, usize, &str) + Send + Sync>(
+        &self,
+        project_id: &str,
+        file_paths: &[String],
+        on_progress: F,
+    ) -> Result<(Vec<(String, Result<ImageEntry, String>)>, f64), String> {
         use rayon::prelude::*;
         use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -513,96 +617,93 @@ impl AppState {
         let done = AtomicUsize::new(0);
 
         // Procesar imágenes en paralelo (decode + encode + write)
-        let entries: Vec<Result<ImageEntry, String>> = file_paths
+        let resultados: Vec<(String, Result<ImageEntry, String>)> = file_paths
             .par_iter()
             .map(|file_path| {
                 let source = PathBuf::from(file_path);
                 let file_name = source
                     .file_name()
-                    .ok_or("Nombre de archivo inválido")?
-                    .to_string_lossy()
-                    .to_string();
-
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_default();
                 let id = uuid::Uuid::new_v4().to_string();
-
-                let source_ext = Path::new(&file_name)
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .unwrap_or("")
-                    .to_lowercase();
-                let source_matches_target =
-                    source_ext == target_format || (target_format == "jpg" && source_ext == "jpeg");
-
                 let safe_file = sanitize_filename(&file_name);
-                let (unique_name, width, height) = if target_format == "webp"
-                    && !source_matches_target
-                {
-                    let img = crate::store::io::abrir_imagen(&source)
-                        .map_err(|e| format!("Error decodificando imagen {}: {}", file_name, e))?;
-                    let w = img.width();
-                    let h = img.height();
-                    let target_name = filename_with_format(&safe_file, "webp");
-                    let unique = format!("{}_{}", id, target_name);
-                    let dest = images_dir.join(&unique);
-                    let data = encode_image_with_preset(&img, "webp", &webp_preset)?;
-                    crate::store::io::escribir_ruta(&dest, &data)
-                        .map_err(|e| format!("Error escribiendo WebP {}: {}", file_name, e))?;
-                    (unique, w, h)
-                } else {
-                    let unique = format!("{}_{}", id, safe_file);
-                    let dest = images_dir.join(&unique);
-                    // Entra al proyecto: si está cifrado, entra cifrada.
-                    let datos = std::fs::read(&source)
-                        .map_err(|e| format!("Error leyendo imagen {}: {}", file_name, e))?;
-                    crate::store::io::escribir_ruta(&dest, &datos)?;
-                    let (w, h) = get_image_dimensions(&dest)?;
-                    (unique, w, h)
-                };
+                let webp_name = format!("{}_{}", id, filename_with_format(&safe_file, "webp"));
+                let plain_name = format!("{}_{}", id, safe_file);
 
+                let r = (|| -> Result<ImageEntry, String> {
+                    if file_name.is_empty() {
+                        return Err("Nombre de archivo inválido".to_string());
+                    }
+                    let source_ext = Path::new(&file_name)
+                        .extension()
+                        .and_then(|e| e.to_str())
+                        .unwrap_or("")
+                        .to_lowercase();
+                    let source_matches_target = source_ext == target_format
+                        || (target_format == "jpg" && source_ext == "jpeg");
+
+                    let (unique_name, width, height) = if target_format == "webp"
+                        && !source_matches_target
+                    {
+                        let img = crate::store::io::abrir_imagen(&source).map_err(|e| {
+                            format!("Error decodificando imagen {}: {}", file_name, e)
+                        })?;
+                        let w = img.width();
+                        let h = img.height();
+                        let dest = images_dir.join(&webp_name);
+                        let data = encode_image_with_preset(&img, "webp", &webp_preset)?;
+                        crate::store::io::escribir_ruta(&dest, &data)
+                            .map_err(|e| format!("Error escribiendo WebP {}: {}", file_name, e))?;
+                        (webp_name.clone(), w, h)
+                    } else {
+                        let dest = images_dir.join(&plain_name);
+                        // Entra al proyecto: si está cifrado, entra cifrada.
+                        let datos = std::fs::read(&source)
+                            .map_err(|e| format!("Error leyendo imagen {}: {}", file_name, e))?;
+                        crate::store::io::escribir_ruta(&dest, &datos)?;
+                        let (w, h) = get_image_dimensions(&dest)
+                            .map_err(|e| format!("Imagen {} no válida: {}", file_name, e))?;
+                        (plain_name.clone(), w, h)
+                    };
+
+                    Ok(ImageEntry {
+                        id: id.clone(),
+                        name: file_name.clone(),
+                        file: unique_name,
+                        subject_id: None,
+                        width,
+                        height,
+                        uploaded: now,
+                        annotated: None,
+                        status: "pending".to_string(),
+                        annotations: vec![],
+                        video_id: None,
+                        frame_index: None,
+                        is_background: false,
+                        locked_by: None,
+                        lock_expires: None,
+                        download_status: None,
+                        predictions: vec![],
+                        rejected: vec![],
+                        readings: vec![],
+                        medical: None,
+                    })
+                })();
+
+                if r.is_err() {
+                    // Lo que alcanzó a escribirse de esta imagen no entra al
+                    // proyecto: se borra para no dejar archivos huérfanos.
+                    let _ = std::fs::remove_file(images_dir.join(&plain_name));
+                    let _ = std::fs::remove_file(images_dir.join(&webp_name));
+                }
                 let i = done.fetch_add(1, Ordering::Relaxed);
                 on_progress(i + 1, total, &file_name);
-
-                Ok(ImageEntry {
-                    id,
-                    name: file_name,
-                    file: unique_name,
-                    subject_id: None,
-                    width,
-                    height,
-                    uploaded: now,
-                    annotated: None,
-                    status: "pending".to_string(),
-                    annotations: vec![],
-                    video_id: None,
-                    frame_index: None,
-                    is_background: false,
-                    locked_by: None,
-                    lock_expires: None,
-                    download_status: None,
-                    predictions: vec![],
-                    rejected: vec![],
-                    readings: vec![],
-                    medical: None,
-                })
+                (file_path.clone(), r)
             })
             .collect();
 
-        // Si alguna falló, retornar error de la primera
-        let mut new_entries = Vec::with_capacity(entries.len());
-        for r in entries {
-            new_entries.push(r?);
-        }
-
-        let ids: Vec<String> = new_entries.iter().map(|e| e.id.clone()).collect();
-
-        self.with_project_mut(project_id, |pf| {
-            pf.images.extend(new_entries);
-            pf.updated = now;
-        })?;
-
         on_progress(total, total, "");
-
-        Ok(ids)
+        Ok((resultados, now))
     }
 
     pub fn upload_image_bytes(
@@ -788,9 +889,24 @@ impl AppState {
         image_id: &str,
         annotations: &[AnnotationEntry],
     ) -> Result<Vec<AnnotationEntry>, String> {
+        self.save_annotations_informe(project_id, image_id, annotations)
+            .map(|(escritas, _)| escritas)
+    }
+
+    /// Como `save_annotations`, y además dice si el guardado cambió algo. El
+    /// comando lo usa para no emitir `db:images-changed` en un guardado sin
+    /// cambios (se dispara al cambiar de imagen): cada evento recarga la lista
+    /// completa de imágenes en varios hooks a la vez.
+    pub fn save_annotations_informe(
+        &self,
+        project_id: &str,
+        image_id: &str,
+        annotations: &[AnnotationEntry],
+    ) -> Result<(Vec<AnnotationEntry>, bool), String> {
         let now = js_timestamp();
         let mut escritas = Vec::new();
         let mut cambio = CambioAnotaciones::default();
+        let mut estado_cambio = false;
         self.with_project_mut(project_id, |pf| {
             // En una sesión de lectura múltiple, lo que uno anota es **su lectura**:
             // queda firmada aunque el par esté desconectado, y así el acuerdo se
@@ -806,11 +922,14 @@ impl AppState {
                 }
                 img.annotations = fusionadas;
                 img.rejected = rechazos;
-                img.status = if annotations.is_empty() {
+                let nuevo_estado = if annotations.is_empty() {
                     "pending".to_string()
                 } else {
                     "annotated".to_string()
                 };
+                // Un cambio de estado también debe refrescar la galería.
+                estado_cambio = img.status != nuevo_estado;
+                img.status = nuevo_estado;
                 img.annotated = if annotations.is_empty() {
                     None
                 } else {
@@ -835,7 +954,7 @@ impl AppState {
                 }),
             );
         }
-        Ok(escritas)
+        Ok((escritas, cambio.hubo_cambio() || estado_cambio))
     }
 
     /// Entrega la propia lectura de una imagen.
@@ -982,7 +1101,8 @@ impl AppState {
             })?;
 
         enum ConvertOutcome {
-            Converted(String, String), // (image_id, new_file_name)
+            // (image_id, new_file_name, ruta del original a borrar al final)
+            Converted(String, String, std::path::PathBuf),
             Skipped,
             Failed(String),
         }
@@ -1033,7 +1153,8 @@ impl AppState {
                     return ConvertOutcome::Failed(format!("{}: write fail ({})", file_name, e));
                 }
 
-                let _ = std::fs::remove_file(&current_path);
+                // El original NO se borra aquí: hasta que `project.json` apunte
+                // al archivo nuevo, es el único que la entrada conoce.
 
                 let thumb = img.thumbnail(256, 256);
                 let thumb_path = thumbs_dir.join(format!("{}.jpg", image_id));
@@ -1043,7 +1164,7 @@ impl AppState {
                     image::ImageFormat::Jpeg,
                 );
 
-                ConvertOutcome::Converted(image_id.clone(), new_file_name)
+                ConvertOutcome::Converted(image_id.clone(), new_file_name, current_path)
             })
             .collect();
 
@@ -1051,11 +1172,13 @@ impl AppState {
         let mut skipped = 0usize;
         let mut failed: Vec<String> = Vec::new();
         let mut new_files: Vec<(String, String)> = Vec::new();
+        let mut originales: Vec<std::path::PathBuf> = Vec::new();
         for o in outcomes {
             match o {
-                ConvertOutcome::Converted(id, name) => {
+                ConvertOutcome::Converted(id, name, original) => {
                     converted += 1;
                     new_files.push((id, name));
+                    originales.push(original);
                 }
                 ConvertOutcome::Skipped => skipped += 1,
                 ConvertOutcome::Failed(msg) => failed.push(msg),
@@ -1073,10 +1196,88 @@ impl AppState {
             pf.updated = js_timestamp();
         })?;
 
+        // Solo ahora, con `project.json` ya apuntando a los archivos nuevos, se
+        // borran los originales. Antes se borraban uno a uno durante la
+        // conversión: un cierre o un fallo a mitad dejaba entradas apuntando a
+        // archivos que ya no existían.
+        for original in originales {
+            let _ = std::fs::remove_file(original);
+        }
+
         Ok(ConversionReport {
             converted,
             skipped,
             failed,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests_subida {
+    use crate::store::state::AppState;
+    use tempfile::TempDir;
+
+    fn entorno() -> (TempDir, AppState, String) {
+        let tmp = TempDir::new().unwrap();
+        let proyectos = tmp.path().join("proyectos");
+        std::fs::create_dir_all(&proyectos).unwrap();
+        let state = AppState::with_data_dir(tmp.path().join("data")).unwrap();
+        state.config.lock().unwrap().projects_dir = Some(proyectos);
+        let pid = state.create_project("p", "detection", &[], None).unwrap();
+        (tmp, state, pid)
+    }
+
+    fn lote(dir: &std::path::Path) -> Vec<String> {
+        let ok = dir.join("buena.png");
+        image::RgbImage::from_pixel(8, 8, image::Rgb([1, 2, 3])).save(&ok).unwrap();
+        let mala = dir.join("rota.png");
+        std::fs::write(&mala, b"esto no es un png").unwrap();
+        vec![mala.to_string_lossy().into(), ok.to_string_lossy().into()]
+    }
+
+    /// Una imagen corrupta no descarta el lote, se informa y no deja archivos.
+    #[test]
+    fn un_fallo_no_descarta_el_lote_ni_deja_huerfanos() {
+        let (tmp, state, pid) = entorno();
+        let rutas = lote(tmp.path());
+        let r = state.upload_images_report(&pid, &rutas, |_, _, _| {}).unwrap();
+        assert_eq!(r.ids.len(), 1);
+        assert_eq!(r.failed.len(), 1);
+        assert!(r.failed[0].file.ends_with("rota.png"));
+        let en_disco = std::fs::read_dir(state.project_images_dir(&pid).unwrap()).unwrap().count();
+        assert_eq!(en_disco, 1, "quedó un archivo huérfano");
+        let en_proyecto = state.with_project(&pid, |pf| pf.images.len()).unwrap();
+        assert_eq!(en_proyecto, 1);
+    }
+
+    /// La variante estricta (MCP) falla entera pero tampoco deja archivos.
+    #[test]
+    fn la_variante_estricta_limpia_los_archivos_de_las_buenas() {
+        let (tmp, state, pid) = entorno();
+        let rutas = lote(tmp.path());
+        assert!(state.upload_images_with_progress(&pid, &rutas, |_, _, _| {}).is_err());
+        let en_disco = std::fs::read_dir(state.project_images_dir(&pid).unwrap()).unwrap().count();
+        assert_eq!(en_disco, 0);
+        assert_eq!(state.with_project(&pid, |pf| pf.images.len()).unwrap(), 0);
+    }
+
+    /// Guardar dos veces lo mismo no es un cambio: no debe emitirse el evento.
+    #[test]
+    fn un_guardado_sin_cambios_se_informa_como_tal() {
+        let (tmp, state, pid) = entorno();
+        let ok = tmp.path().join("a.png");
+        image::RgbImage::from_pixel(8, 8, image::Rgb([1, 2, 3])).save(&ok).unwrap();
+        let r = state
+            .upload_images_report(&pid, &[ok.to_string_lossy().into()], |_, _, _| {})
+            .unwrap();
+        let ann: crate::store::project_file::AnnotationEntry = serde_json::from_value(
+            serde_json::json!({"id":"x","type":"bbox","classId":0,
+                "data":{"x":1.0,"y":1.0,"width":3.0,"height":3.0}}),
+        )
+        .unwrap();
+        let (_, cambio1) = state.save_annotations_informe(&pid, &r.ids[0], &[ann.clone()]).unwrap();
+        assert!(cambio1);
+        let (_, cambio2) = state.save_annotations_informe(&pid, &r.ids[0], &[ann]).unwrap();
+        assert!(!cambio2, "un guardado idéntico se reportó como cambio");
     }
 }

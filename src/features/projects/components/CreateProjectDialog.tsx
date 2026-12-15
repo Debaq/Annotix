@@ -21,6 +21,8 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ProjectType, ClassDefinition } from '@/lib/db';
 import { pickImages } from '@/lib/nativeDialogs';
 import { imageService } from '@/features/gallery/services/imageService';
+import { useUploadFailureToast } from '@/hooks/useUploadFailureToast';
+import { useToast } from '@/components/hooks/use-toast';
 import '@/styles/projects.css';
 
 interface CreateProjectDialogProps {
@@ -90,6 +92,8 @@ export function CreateProjectDialog({ trigger }: CreateProjectDialogProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { createProject } = useProjects();
+  const avisarFallos = useUploadFailureToast();
+  const { toast } = useToast();
   const [open, setOpen] = useState(false);
   // Modo estudio: mientras el diálogo está abierto, el paso activo es este.
   useStudyStep('create_project', open);
@@ -163,8 +167,24 @@ export function CreateProjectDialog({ trigger }: CreateProjectDialogProps) {
         imageFormat: IMAGE_UPLOAD_TYPES.includes(type) ? imageFormat : undefined,
       });
 
+      // El proyecto ya existe: un fallo al subir las imágenes iniciales no debe
+      // dejar el diálogo abierto (pulsar «Crear» de nuevo duplicaba el proyecto).
+      // Se avisa por separado y se navega igualmente.
       if (pendingFiles.length > 0 && projectId) {
-        await imageService.uploadFromPaths(projectId, pendingFiles);
+        try {
+          avisarFallos(await imageService.uploadFromPaths(projectId, pendingFiles));
+        } catch (uploadError) {
+          console.error('Failed to upload initial images:', uploadError);
+          toast({
+            title: t(
+              'gallery.uploadFailedAll',
+              'El proyecto se creó, pero no se pudieron subir las imágenes iniciales'
+            ),
+            description: String(uploadError),
+            variant: 'destructive',
+            duration: 8000,
+          });
+        }
       }
 
       handleOpenChange(false);

@@ -45,3 +45,19 @@ fn cada_proyecto_lleva_su_clave() {
     assert!(esta_desbloqueado(b.path()), "cerrar uno no cierra el otro");
     bloquear(b.path());
 }
+
+#[test]
+fn una_clave_ajena_no_vale_para_el_proyecto() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (vault, buena) = Vault::crear(FRASE, "test").unwrap();
+    vault.escribir(tmp.path()).unwrap();
+    let cifrado = crate::crypto::archivo::cifrar(&buena, "project.json", b"{}").unwrap();
+    std::fs::write(tmp.path().join("project.json"), cifrado).unwrap();
+
+    assert!(clave_vale_para(tmp.path(), &buena));
+    let (_, ajena) = Vault::crear(FRASE, "otro").unwrap();
+    assert!(!clave_vale_para(tmp.path(), &ajena));
+    // Sin project.json cifrado no se puede comprobar: se rechaza.
+    std::fs::write(tmp.path().join("project.json"), b"{}").unwrap();
+    assert!(!clave_vale_para(tmp.path(), &buena));
+}

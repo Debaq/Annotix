@@ -13,7 +13,7 @@
   "editTitle": "编辑类别",
   "deleteTitle": "删除类别",
   "deleteQuestion": "您想对此类别执行什么操作？",
-  "deleteWarning": "此类别有",
+  "deleteWarning": "保存后将删除所有使用已移除类别的标注：\n\n{{list}}\n\n此操作无法撤销。是否继续？",
   "annotations": "个标注",
   "deleteAll": "删除类别和标注",
   "name": "名称",
@@ -30,5 +30,7 @@
   "descriptionPlaceholder": "描述此类别…",
   "editDescription": "描述",
   "moveDown": "下移",
-  "moveUp": "上移"
+  "moveUp": "上移",
+  "deleteWarningItem": "{{name}}：{{count}} 个标注",
+  "saveError": "无法保存类别：{{error}}"
 }
