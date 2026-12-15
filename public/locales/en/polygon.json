@@ -5,5 +5,9 @@
   "created": "Polygon created",
   "cancelled": "Drawing cancelled",
   "cannotDeletePoint": "Cannot delete point. Minimum {min} points required.",
-  "pointDeleted": "Point deleted"
+  "pointDeleted": "Point deleted",
+  "hintDrawing": "Click: add point · Drag a point to move it · Right-click a point or Backspace: remove it · Enter, double-click or click the first point: close · Esc: cancel",
+  "hintEditing": "Drag a point to move it · Click a midpoint to add one · Right-click or double-click a point to delete it · Del: delete the polygon",
+  "hintIdle": "Click to start a polygon · Click an existing polygon to edit its points · Ctrl + click: start on top of another annotation",
+  "hintPaused": "Polygon paused: switch back to the polygon tool to continue · Enter: close · Esc: cancel"
 }

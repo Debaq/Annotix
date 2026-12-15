@@ -1,0 +1,58 @@
+{
+  "catalog": {
+    "domain": {
+      "general": "Общего назначения",
+      "microscopia": "Микроскопия",
+      "radiologia": "Радиология"
+    },
+    "downloaded": "{{name}} загружена и готова к использованию",
+    "downloading": "Загрузка…",
+    "license": "Лицензия: {{license}}",
+    "part": {
+      "decoder": "Декодер",
+      "encoder": "Энкодер"
+    },
+    "progress": "{{part}}: {{pct}}%",
+    "source": "источник",
+    "title": "Модели, доступные для загрузки",
+    "unverified": "не проверена",
+    "unverifiedHelp": "Её можно скачать, но никто не проверял, что она работает в этом приложении.",
+    "verified": "проверена",
+    "verifiedHelp": "Эта модель прошла дымовой тест приложения: она не просто загружается, а выполняет сегментацию."
+  },
+  "panel": {
+    "candidates": "кандидатов",
+    "clear": "Очистить",
+    "encoding": "Кодирование...",
+    "generate": "Создать маски",
+    "granularity": "Детализация",
+    "overlap": "Перекрытие с разметкой",
+    "predIou": "Мин. предсказанный IoU",
+    "progress": "Обработка...",
+    "refine": "Уточнить щелчком",
+    "refineExit": "Выйти из уточнения",
+    "refineHelp": "Левый клик: точка +. Shift+клик: точка −. Перетаскивание: рамка. Tab: сменить маску. Enter: принять. Esc: отменить.",
+    "refineRunning": "Вычисление маски...",
+    "stability": "Мин. стабильность",
+    "title": "SAM Assist"
+  },
+  "section": {
+    "appLevelHint": "Модели SAM хранятся на уровне приложения и используются во всех проектах.",
+    "clearCache": "Освободить память SAM",
+    "decoders": "Декодеры",
+    "deleteConfirm": "Удалить модель «{{name}}»?",
+    "empty": "Моделей нет. Загрузите одну.",
+    "encoders": "Энкодеры",
+    "hqMode": "Режим HQ (32×32)",
+    "hqModeHint": "Больше кандидатов, медленнее",
+    "loadPair": "Загрузить выбранную пару",
+    "pairLoaded": "Пара загружена",
+    "selectOnnx": "Выбрать файл ONNX",
+    "title": "Segment Anything (SAM)",
+    "uploadDecoder": "Загрузить декодер",
+    "uploadEncoder": "Загрузить энкодер"
+  },
+  "title": "Segment Anything",
+  "toolbarTooltip": "Создать маски SAM",
+  "toolbarTooltipNoModel": "Загрузите пару энкодер/декодер в «Настройки» → SAM"
+}

@@ -52,5 +52,17 @@
   "updateDismiss": "Descartar",
   "loadingProject": "Cargando proyecto...",
   "expand": "Expandir",
-  "collapse": "Colapsar"
+  "collapse": "Colapsar",
+  "boundingBox": "Caja delimitadora",
+  "classification": "Clasificación",
+  "error": "Error",
+  "instanceSegmentation": "Segmentación de instancias",
+  "keypoints": "Puntos clave",
+  "landmarks": "Puntos de referencia",
+  "moveDown": "Bajar",
+  "moveUp": "Subir",
+  "obb": "Caja orientada",
+  "polygon": "Polígono",
+  "refresh": "Actualizar",
+  "segmentation": "Segmentación"
 }

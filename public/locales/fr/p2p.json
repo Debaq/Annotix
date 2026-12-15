@@ -125,5 +125,21 @@
   "peerLeft": "{{name}} a quitté la session",
   "downloadFailed": "Échec du téléchargement de l'image",
   "hostStoppedSession": "L'hôte a arrêté la session",
-  "hostStoppedBanner": "L'hôte a arrêté le partage. Le projet est en lecture seule."
+  "hostStoppedBanner": "L'hôte a arrêté le partage. Le projet est en lecture seule.",
+  "confirmLeaveAndDelete": "Cela quittera la session P2P et supprimera la copie locale. Continuer ?",
+  "disconnectedBanner": "Déconnecté de la session P2P. Le projet est en lecture seule.",
+  "readings": {
+    "allMustUpdate": "Avec plus d’une lecture, chaque pair doit disposer de cette version d’Annotix ou d’une version ultérieure. Les plus anciennes ne comprennent pas les calques et seront refusées avec une erreur.",
+    "blind": "Lecture en aveugle",
+    "blindDesc": "— chaque évaluateur ne voit pas les calques des autres. Sans cela, toute concordance mesurée ensuite ne signifie rien : deux personnes qui ont vu la même chose sont d’accord parce qu’elles l’ont vue.",
+    "blindOn": "Session en aveugle : vous ne voyez pas les lectures des autres.",
+    "intro": "Lire chaque échantillon plus d’une fois, par des personnes différentes, permet de savoir si une étiquette est reproductible ou simplement l’opinion de celui qui l’a posée.",
+    "replication": "Lectures par échantillon",
+    "status": "{{submitted}} lectures soumises sur {{replication}}",
+    "submit": "Soumettre ma lecture",
+    "submitDesc": "Tant que vous ne la soumettez pas, votre lecture reste un brouillon et ne compte pas dans la concordance.",
+    "submitted": "Lecture soumise",
+    "title": "Lecture multiple"
+  },
+  "refreshSync": "Actualiser P2P"
 }

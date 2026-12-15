@@ -60,5 +60,6 @@
   "emptyFrameYes": "배경입니다",
   "emptyFrameNo": "아직 미주석",
   "markedBackground": "배경",
-  "unmarkBackground": "해제"
+  "unmarkBackground": "해제",
+  "bakeOpenTracks_other": "종료가 표시되지 않은 트랙 {{count}}개"
 }

@@ -1,0 +1,51 @@
+{
+  "agreement": "评估者间一致性",
+  "auditBroken": "已损坏：日志被篡改或有写入丢失",
+  "auditChain": "审计链",
+  "auditValid": "完整，共 {{count}} 个事件",
+  "augmentation": "数据增强",
+  "augmentationValue": "由 {{from}} 张图像生成 {{generated}} 个变体（训练集共 {{total}} 张）",
+  "augmentationWhat": "变换",
+  "ciGroups": "{{groups}} 组共 {{n}} 个样本",
+  "datasetHash": "组成哈希",
+  "declared": "已声明",
+  "evidenceLevel": "证据等级",
+  "level": {
+    "declarativo": "声明级",
+    "reproducible": "可复现",
+    "trazable": "可追溯",
+    "verificable": "可验证"
+  },
+  "levelDesc": {
+    "declarativo": "只有一个模型，几乎没有其他信息。适合尝试想法，不适合据此对任何人做出决定。",
+    "reproducible": "在此基础上，已声明数据划分且人群包含受试者：实验可以重复，各分区之间没有数据泄漏。",
+    "trazable": "已在模型未见过的数据上进行测量，且标签的来源已知。",
+    "verificable": "在此基础上，语料被多次读取：可以知道标签中有多少取决于标准，又有多少取决于应用标准的人。"
+  },
+  "limitations": "该模型无法声称的内容",
+  "modelHash": "模型哈希",
+  "protocol": {
+    "exclusion": "排除标准",
+    "exclusionHint": "哪些人被排除，以及原因。",
+    "inclusion": "纳入标准",
+    "inclusionHint": "哪些人被纳入：人群、时期、转诊途径…",
+    "intendedUse": "预期用途",
+    "intendedUseHint": "该模型的预期用途。为筛查而训练却用于诊断的模型并非训练不佳，而是使用不当。",
+    "intro": "仅声明一次；模型合约会转录这些内容。留空的部分不会被虚构：它将作为合约的局限性显示。",
+    "modality": "模态与采集",
+    "modalityHint": "设备、协议、分辨率。",
+    "population": "人群与来源",
+    "populationHint": "样本来自哪里：一个或多个中心，哪类人群。",
+    "title": "研究方案"
+  },
+  "provenance": "溯源",
+  "provenanceValue": "{{total}} 个标签 · {{unknown}} 个未知 · {{rejected}} 个已拒绝",
+  "seed": "种子",
+  "splitUnit": "划分单位",
+  "testMetrics": "测试指标（95% 区间）",
+  "title": "模型合约",
+  "write": "签发合约",
+  "writeFailed": "无法写入合约",
+  "writing": "正在写入…",
+  "written": "合约已写入模型旁边"
+}

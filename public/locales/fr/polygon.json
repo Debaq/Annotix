@@ -5,5 +5,9 @@
   "created": "Polygone créé",
   "cancelled": "Dessin annulé",
   "cannotDeletePoint": "Impossible de supprimer le point. Minimum {min} points requis.",
-  "pointDeleted": "Point supprimé"
+  "pointDeleted": "Point supprimé",
+  "hintDrawing": "Clic : ajouter un point · Faites glisser un point pour le déplacer · Clic droit sur un point ou Retour arrière : le retirer · Entrée, double-clic ou clic sur le premier point : fermer · Échap : annuler",
+  "hintEditing": "Faites glisser un point pour le déplacer · Cliquez sur un point intermédiaire pour en ajouter un · Clic droit ou double-clic sur un point pour le supprimer · Suppr : supprimer le polygone",
+  "hintIdle": "Cliquez pour commencer un polygone · Cliquez sur un polygone existant pour modifier ses points · Ctrl + clic : commencer par-dessus une autre annotation",
+  "hintPaused": "Polygone en pause : revenez à l'outil polygone pour continuer · Entrée : fermer · Échap : annuler"
 }

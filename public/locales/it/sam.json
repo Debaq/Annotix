@@ -1,0 +1,58 @@
+{
+  "catalog": {
+    "domain": {
+      "general": "Uso generale",
+      "microscopia": "Microscopia",
+      "radiologia": "Radiologia"
+    },
+    "downloaded": "{{name}} scaricato e pronto all'uso",
+    "downloading": "Download in corso…",
+    "license": "Licenza: {{license}}",
+    "part": {
+      "decoder": "Decoder",
+      "encoder": "Encoder"
+    },
+    "progress": "{{part}}: {{pct}}%",
+    "source": "fonte",
+    "title": "Modelli disponibili per il download",
+    "unverified": "non testato",
+    "unverifiedHelp": "Può essere scaricato, ma nessuno ha verificato che funzioni in questa app.",
+    "verified": "testato",
+    "verifiedHelp": "Qualcuno ha eseguito questo modello nello smoke test dell'app: non si limita a caricarsi, segmenta."
+  },
+  "panel": {
+    "candidates": "candidati",
+    "clear": "Cancella",
+    "encoding": "Codifica...",
+    "generate": "Genera maschere",
+    "granularity": "Granularità",
+    "overlap": "Sovrapposizione con le annotazioni",
+    "predIou": "IoU previsto minimo",
+    "progress": "Elaborazione...",
+    "refine": "Affina con clic",
+    "refineExit": "Esci da affina",
+    "refineHelp": "Clic sinistro: punto +. Maiusc+clic: punto −. Trascina: bbox. Tab: cambia maschera. Invio: accetta. Esc: scarta.",
+    "refineRunning": "Calcolo della maschera...",
+    "stability": "Stabilità minima",
+    "title": "SAM Assist"
+  },
+  "section": {
+    "appLevelHint": "I modelli SAM sono memorizzati a livello di applicazione e usati in tutti i progetti.",
+    "clearCache": "Libera memoria SAM",
+    "decoders": "Decoder",
+    "deleteConfirm": "Eliminare il modello \"{{name}}\"?",
+    "empty": "Nessun modello. Caricane uno.",
+    "encoders": "Encoder",
+    "hqMode": "Modalità HQ (32×32)",
+    "hqModeHint": "Più candidati, più lento",
+    "loadPair": "Carica la coppia selezionata",
+    "pairLoaded": "Coppia caricata",
+    "selectOnnx": "Seleziona file ONNX",
+    "title": "Segment Anything (SAM)",
+    "uploadDecoder": "Carica decoder",
+    "uploadEncoder": "Carica encoder"
+  },
+  "title": "Segment Anything",
+  "toolbarTooltip": "Genera maschere SAM",
+  "toolbarTooltipNoModel": "Carica una coppia encoder/decoder in Impostazioni → SAM"
+}

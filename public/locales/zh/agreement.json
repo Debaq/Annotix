@@ -1,0 +1,27 @@
+{
+  "basis": "基于 {{raters}} 位评估者读取的 {{items}} 个样本",
+  "blandAltman": "偏差 {{bias}} px；95% 的差值落在 {{low}} 与 {{high}} 之间。",
+  "calculating": "计算中…",
+  "ci": "95% 置信区间 [{{low}}, {{high}}]",
+  "classConflicts": "{{count}} 个存在类别冲突",
+  "onlyOne": "{{count}} 个仅被一人标注",
+  "queue": "分歧项，按严重程度排序",
+  "queueHelp": "点击某一项即可打开并解决。数字表示各读数之间的差距。",
+  "reading": {
+    "aceptable": "一致性尚可，仍有很大提升空间。",
+    "casi_perfecto": "几乎完全一致。",
+    "moderado": "中等一致。",
+    "peor_que_azar": "不如随机：各读数之间系统性地相互矛盾。",
+    "pobre": "一致性较差：标准未被一致地应用。",
+    "sustancial": "高度一致。"
+  },
+  "recalculate": "重新计算",
+  "statistic": {
+    "bland_altman": "Bland-Altman",
+    "cohen_kappa": "Cohen κ",
+    "dice": "读数之间的平均 Dice",
+    "fleiss_kappa": "Fleiss κ",
+    "iou": "读数之间的平均 IoU"
+  },
+  "title": "评估者间一致性"
+}

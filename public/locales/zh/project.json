@@ -516,7 +516,9 @@
     "tabular": "表格 / 经典ML",
     "language": "语言",
     "3d": "3D",
-    "comingSoon": "即将推出"
+    "comingSoon": "即将推出",
+    "classification": "分类",
+    "images": "图像"
   },
   "modality": "模态",
   "initialClasses": "初始类别（可选）",

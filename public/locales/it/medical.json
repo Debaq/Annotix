@@ -1,0 +1,44 @@
+{
+  "import": {
+    "anyFile": "Tutti i file",
+    "axial": "Assiale",
+    "axis": "Asse delle slice (NIfTI)",
+    "coronal": "Coronale",
+    "importing": "Importazione in corso…",
+    "pick": "Scegli file",
+    "sagital": "Sagittale",
+    "start": "Importa",
+    "threshold": "Segnale minimo per slice",
+    "thresholdHint": "Le slice quasi interamente d'aria non vengono importate: sarebbero immagini nere che l'addestramento conta come puro sfondo.",
+    "title": "Importa DICOM / NIfTI"
+  },
+  "report": {
+    "failed": "File che non è stato possibile leggere ({{count}})",
+    "files": "File letti",
+    "images": "Immagini create",
+    "kept": "Metadati di acquisizione conservati",
+    "notCovered": "Cosa questa de-identificazione NON copre",
+    "privateRemoved": "Più {{count}} tag privati del produttore, scartati in blocco.",
+    "reduced": "Conservato con riduzione: {{tags}} — l'età è in anni compiuti, non la data di nascita.",
+    "removed": "Identificatori rimossi ({{count}})",
+    "skipped": "Slice vuote saltate",
+    "subjects": "Soggetti (pseudonimizzati)",
+    "title": "Cosa è entrato e cosa è stato rimosso"
+  },
+  "window": {
+    "center": "Centro",
+    "changesImage": "Cambiare la finestra modifica l'immagine che si sta annotando, non solo il suo aspetto. Un segno fatto con una finestra può non avere senso con un'altra.",
+    "computed": "Finestra calcolata dall'immagine stessa: il file non ne conteneva alcuna.",
+    "fromFile": "La finestra proviene dal file: è ciò che lo scanner ha ritenuto giusto per questa acquisizione.",
+    "preset": {
+      "angio": "Angio",
+      "cerebro": "Cervello",
+      "higado": "Fegato",
+      "hueso": "Osso",
+      "mediastino": "Mediastino",
+      "pulmon": "Polmone"
+    },
+    "title": "Finestra",
+    "width": "Ampiezza"
+  }
+}

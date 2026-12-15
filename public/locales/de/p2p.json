@@ -125,5 +125,21 @@
   "peerLeft": "{{name}} hat die Sitzung verlassen",
   "downloadFailed": "Bild konnte nicht heruntergeladen werden",
   "hostStoppedSession": "Der Host hat die Sitzung beendet",
-  "hostStoppedBanner": "Der Host hat die Freigabe gestoppt. Das Projekt ist schreibgeschützt."
+  "hostStoppedBanner": "Der Host hat die Freigabe gestoppt. Das Projekt ist schreibgeschützt.",
+  "confirmLeaveAndDelete": "Dadurch verlassen Sie die P2P-Sitzung und die lokale Kopie wird gelöscht. Fortfahren?",
+  "disconnectedBanner": "Von der P2P-Sitzung getrennt. Das Projekt ist schreibgeschützt.",
+  "readings": {
+    "allMustUpdate": "Bei mehr als einer Bewertung benötigt jeder Peer diese oder eine neuere Version von Annotix. Ältere verstehen die Ebenen nicht und werden mit einer Fehlermeldung abgewiesen.",
+    "blind": "Verblindete Bewertung",
+    "blindDesc": "– Jeder Begutachter sieht die Ebenen der anderen nicht. Ohne dies ist jede später gemessene Übereinstimmung bedeutungslos: Zwei Personen, die dasselbe gesehen haben, stimmen überein, weil sie es gesehen haben.",
+    "blindOn": "Verblindete Sitzung: Sie sehen die Bewertungen der anderen nicht.",
+    "intro": "Jede Probe mehrfach von verschiedenen Personen bewerten zu lassen zeigt, ob ein Label reproduzierbar ist oder nur die Meinung dessen, der es erstellt hat.",
+    "replication": "Bewertungen pro Probe",
+    "status": "{{submitted}} von {{replication}} Bewertungen eingereicht",
+    "submit": "Meine Bewertung einreichen",
+    "submitDesc": "Bis Sie sie einreichen, ist Ihre Bewertung ein Entwurf und zählt nicht für die Übereinstimmung.",
+    "submitted": "Bewertung eingereicht",
+    "title": "Mehrfachbewertung"
+  },
+  "refreshSync": "P2P aktualisieren"
 }

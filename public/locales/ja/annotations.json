@@ -5,5 +5,34 @@
   "delete": "削除",
   "confirmDelete": "このアノテーションを削除してもよろしいですか？",
   "expand": "展開",
-  "collapse": "折りたたむ"
+  "collapse": "折りたたむ",
+  "provenance": {
+    "author": "作成者",
+    "confidence": "信頼度",
+    "created": "作成日時",
+    "model": "モデル",
+    "modelGone": "このモデルはプロジェクトに存在しません",
+    "origin": "由来",
+    "origins": {
+      "adjudicated": "裁定済み",
+      "import": "インポート",
+      "manual": "手動で作成",
+      "model": "モデルによる提案",
+      "track": "トラックから統合",
+      "unknown": "不明"
+    },
+    "review": "レビュー",
+    "reviewed": "レビュー日時",
+    "reviewedBy": "レビュー担当者",
+    "reviews": {
+      "accepted": "変更なしで承認",
+      "corrected": "修正済み",
+      "rejected": "却下",
+      "reviewed": "レビュー済み",
+      "unreviewed": "未レビュー"
+    },
+    "title": "来歴",
+    "unknownNote": "来歴の記録が始まる前のものです。人が描いたのかモデルが提案したのかを判別する方法はありません。",
+    "updated": "編集日時"
+  }
 }

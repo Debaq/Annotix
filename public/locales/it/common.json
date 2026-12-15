@@ -52,5 +52,17 @@
   "updateDismiss": "Ignora",
   "loadingProject": "Caricamento progetto...",
   "expand": "Espandi",
-  "collapse": "Comprimi"
+  "collapse": "Comprimi",
+  "boundingBox": "Bounding box",
+  "classification": "Classificazione",
+  "error": "Errore",
+  "instanceSegmentation": "Segmentazione di istanza",
+  "keypoints": "Punti chiave",
+  "landmarks": "Landmark",
+  "moveDown": "Sposta giù",
+  "moveUp": "Sposta su",
+  "obb": "Box orientato",
+  "polygon": "Poligono",
+  "refresh": "Aggiorna",
+  "segmentation": "Segmentazione"
 }

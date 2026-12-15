@@ -1,0 +1,58 @@
+{
+  "catalog": {
+    "domain": {
+      "general": "Allgemein",
+      "microscopia": "Mikroskopie",
+      "radiologia": "Radiologie"
+    },
+    "downloaded": "{{name}} heruntergeladen und einsatzbereit",
+    "downloading": "Wird heruntergeladen…",
+    "license": "Lizenz: {{license}}",
+    "part": {
+      "decoder": "Decoder",
+      "encoder": "Encoder"
+    },
+    "progress": "{{part}}: {{pct}} %",
+    "source": "Quelle",
+    "title": "Zum Herunterladen verfügbare Modelle",
+    "unverified": "ungetestet",
+    "unverifiedHelp": "Es kann heruntergeladen werden, aber niemand hat geprüft, ob es in dieser App funktioniert.",
+    "verified": "getestet",
+    "verifiedHelp": "Jemand hat dieses Modell mit dem Smoke-Test der App geprüft: Es wird nicht nur geladen, es segmentiert."
+  },
+  "panel": {
+    "candidates": "Kandidaten",
+    "clear": "Leeren",
+    "encoding": "Kodierung...",
+    "generate": "Masken erzeugen",
+    "granularity": "Granularität",
+    "overlap": "Überlappung mit Annotationen",
+    "predIou": "Min. vorhergesagte IoU",
+    "progress": "Verarbeitung...",
+    "refine": "Per Klick verfeinern",
+    "refineExit": "Verfeinerung beenden",
+    "refineHelp": "Linksklick: + Punkt. Umschalt+Klick: − Punkt. Ziehen: Bbox. Tab: Maske wechseln. Enter: übernehmen. Esc: verwerfen.",
+    "refineRunning": "Maske wird berechnet...",
+    "stability": "Min. Stabilität",
+    "title": "SAM-Assistent"
+  },
+  "section": {
+    "appLevelHint": "SAM-Modelle werden auf Anwendungsebene gespeichert und in allen Projekten verwendet.",
+    "clearCache": "SAM-Speicher freigeben",
+    "decoders": "Decoder",
+    "deleteConfirm": "Modell „{{name}}“ löschen?",
+    "empty": "Keine Modelle. Laden Sie eines hoch.",
+    "encoders": "Encoder",
+    "hqMode": "HQ-Modus (32×32)",
+    "hqModeHint": "Mehr Kandidaten, langsamer",
+    "loadPair": "Ausgewähltes Paar laden",
+    "pairLoaded": "Paar geladen",
+    "selectOnnx": "ONNX-Datei auswählen",
+    "title": "Segment Anything (SAM)",
+    "uploadDecoder": "Decoder hochladen",
+    "uploadEncoder": "Encoder hochladen"
+  },
+  "title": "Segment Anything",
+  "toolbarTooltip": "SAM-Masken erzeugen",
+  "toolbarTooltipNoModel": "Laden Sie ein Encoder/Decoder-Paar unter Einstellungen → SAM"
+}

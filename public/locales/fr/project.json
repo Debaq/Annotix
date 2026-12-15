@@ -516,7 +516,9 @@
     "tabular": "Tabulaire / ML Classique",
     "language": "Langage",
     "3d": "3D",
-    "comingSoon": "Bientôt"
+    "comingSoon": "Bientôt",
+    "classification": "Classification",
+    "images": "Images"
   },
   "modality": "Modalité",
   "initialClasses": "Classes Initiales (optionnel)",

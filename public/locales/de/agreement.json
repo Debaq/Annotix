@@ -1,0 +1,27 @@
+{
+  "basis": "Über {{items}} Proben, bewertet von {{raters}} Begutachtern",
+  "blandAltman": "Bias {{bias}} px; 95 % der Differenzen liegen zwischen {{low}} und {{high}}.",
+  "calculating": "Berechnung läuft…",
+  "ci": "95-%-KI [{{low}}, {{high}}]",
+  "classConflicts": "{{count}} mit Klassenkonflikt",
+  "onlyOne": "{{count}} nur von einem Begutachter gesehen",
+  "queue": "Abweichungen, die größten zuerst",
+  "queueHelp": "Klicken Sie auf einen Eintrag, um ihn zu öffnen und zu klären. Die Zahl gibt an, wie weit die Bewertungen auseinanderliegen.",
+  "reading": {
+    "aceptable": "Mäßige Übereinstimmung mit viel Verbesserungspotenzial.",
+    "casi_perfecto": "Nahezu perfekte Übereinstimmung.",
+    "moderado": "Moderate Übereinstimmung.",
+    "peor_que_azar": "Schlechter als der Zufall: Die Bewertungen widersprechen sich systematisch.",
+    "pobre": "Geringe Übereinstimmung: Das Kriterium wird nicht einheitlich angewendet.",
+    "sustancial": "Substanzielle Übereinstimmung."
+  },
+  "recalculate": "Neu berechnen",
+  "statistic": {
+    "bland_altman": "Bland-Altman",
+    "cohen_kappa": "Cohens κ",
+    "dice": "Mittlerer Dice zwischen den Bewertungen",
+    "fleiss_kappa": "Fleiss’ κ",
+    "iou": "Mittlere IoU zwischen den Bewertungen"
+  },
+  "title": "Interrater-Übereinstimmung"
+}

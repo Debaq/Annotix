@@ -51,7 +51,7 @@ const NAMESPACES = [
   'inference', 'connector', 'timeseries', 'tabular', 'training', 'setup',
   'video', 'settings', 'wizard', 'p2p', 'automation', 'audio', 'projectDetail',
   'sam', 'merge', 'filters', 'inspector', 'subjects', 'agreement', 'contract', 'medical',
-  'encryption',
+  'encryption', 'navigation', 'sidebar', 'window',
 ] as const;
 
 // Load all namespace files for a locale and merge into one resource bundle

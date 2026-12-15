@@ -32,5 +32,9 @@
   "extractingPdf": "PDF {{current}}/{{total}}",
   "dropImages": "ここに画像をドロップ",
   "dropHint": "プロジェクトに追加する画像",
-  "dropNoProject": "先にプロジェクトを開いてください"
+  "dropNoProject": "先にプロジェクトを開いてください",
+  "expand": "ギャラリーを拡大 (G)",
+  "hide": "ギャラリーを隠す",
+  "show": "ギャラリーを表示 (G)",
+  "toggleMode": "コンパクトギャラリー (G)"
 }

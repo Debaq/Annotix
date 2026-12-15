@@ -1,0 +1,51 @@
+{
+  "agreement": "Interrater-Übereinstimmung",
+  "auditBroken": "DEFEKT: Das Protokoll wurde manipuliert oder ein Schreibvorgang ist verloren gegangen",
+  "auditChain": "Audit-Kette",
+  "auditValid": "intakt, {{count}} Ereignisse",
+  "augmentation": "Augmentierung",
+  "augmentationValue": "{{generated}} Varianten aus {{from}} Bildern ({{total}} im Training)",
+  "augmentationWhat": "Transformationen",
+  "ciGroups": "{{n}} Proben in {{groups}} Gruppen",
+  "datasetHash": "Zusammensetzungs-Hash",
+  "declared": "deklariert",
+  "evidenceLevel": "Evidenzstufe",
+  "level": {
+    "declarativo": "Deklarativ",
+    "reproducible": "Reproduzierbar",
+    "trazable": "Nachvollziehbar",
+    "verificable": "Überprüfbar"
+  },
+  "levelDesc": {
+    "declarativo": "Es gibt ein Modell und kaum mehr. Gut, um eine Idee auszuprobieren, nicht um etwas über Menschen zu entscheiden.",
+    "reproducible": "Zusätzlich ist der Split deklariert und die Population hat Subjekte: Das Experiment lässt sich wiederholen, und zwischen den Partitionen gibt es kein Leakage.",
+    "trazable": "Es wurde an Daten gemessen, die das Modell nicht gesehen hatte, und die Herkunft der Labels ist bekannt.",
+    "verificable": "Zusätzlich wurde das Korpus mehrfach gelesen: Es ist bekannt, wie viel des Labels Kriterium ist und wie viel auf die anwendende Person entfällt."
+  },
+  "limitations": "Was dieses Modell nicht beanspruchen kann",
+  "modelHash": "Modell-Hash",
+  "protocol": {
+    "exclusion": "Ausschlusskriterien",
+    "exclusionHint": "Wer ausgeschlossen wurde und warum.",
+    "inclusion": "Einschlusskriterien",
+    "inclusionHint": "Wer eingeschlossen wurde: Population, Zeitraum, Zuweisungsweg…",
+    "intendedUse": "Verwendungszweck",
+    "intendedUseHint": "Wofür das Modell gedacht ist. Ein für Screening trainiertes und für Diagnosen eingesetztes Modell ist nicht schlecht trainiert, sondern schlecht eingesetzt.",
+    "intro": "Wird einmal deklariert; der Modellvertrag übernimmt es. Was leer bleibt, wird nicht erfunden: Es erscheint als Einschränkung des Vertrags.",
+    "modality": "Modalität und Akquisition",
+    "modalityHint": "Gerät, Protokoll, Auflösung.",
+    "population": "Population und Quelle",
+    "populationHint": "Woher die Proben stammen: ein Standort, mehrere, welche Population.",
+    "title": "Studienprotokoll"
+  },
+  "provenance": "Herkunft",
+  "provenanceValue": "{{total}} Labels · {{unknown}} unbekannt · {{rejected}} abgelehnt",
+  "seed": "Seed",
+  "splitUnit": "Split-Einheit",
+  "testMetrics": "Testmetriken mit 95-%-Intervall",
+  "title": "Modellvertrag",
+  "write": "Vertrag ausstellen",
+  "writeFailed": "Der Vertrag konnte nicht geschrieben werden",
+  "writing": "Wird geschrieben…",
+  "written": "Vertrag neben dem Modell gespeichert"
+}

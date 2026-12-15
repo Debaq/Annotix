@@ -1,0 +1,27 @@
+{
+  "basis": "Su {{items}} campioni letti da {{raters}} valutatori",
+  "blandAltman": "Bias {{bias}} px; il 95% delle differenze è compreso tra {{low}} e {{high}}.",
+  "calculating": "Calcolo in corso…",
+  "ci": "IC 95% [{{low}}, {{high}}]",
+  "classConflicts": "{{count}} con conflitto di classe",
+  "onlyOne": "{{count}} visti da un solo valutatore",
+  "queue": "Disaccordi, dal peggiore",
+  "queueHelp": "Fai clic su uno per aprirlo e risolverlo. Il numero indica quanto sono distanti le letture.",
+  "reading": {
+    "aceptable": "Concordanza discreta, con ampio margine di miglioramento.",
+    "casi_perfecto": "Concordanza quasi perfetta.",
+    "moderado": "Concordanza moderata.",
+    "peor_que_azar": "Peggiore del caso: le letture si contraddicono sistematicamente.",
+    "pobre": "Concordanza scarsa: il criterio non viene applicato in modo coerente.",
+    "sustancial": "Concordanza sostanziale."
+  },
+  "recalculate": "Ricalcola",
+  "statistic": {
+    "bland_altman": "Bland-Altman",
+    "cohen_kappa": "κ di Cohen",
+    "dice": "Dice medio tra le letture",
+    "fleiss_kappa": "κ di Fleiss",
+    "iou": "IoU medio tra le letture"
+  },
+  "title": "Concordanza tra valutatori"
+}

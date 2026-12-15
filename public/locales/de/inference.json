@@ -125,5 +125,24 @@
     "done": "Abgeschlossen",
     "elapsed": "Verstrichen",
     "errors": "Fehler"
+  },
+  "error": {
+    "invalidModelFile": "Ungültige Modelldatei (.{{ext}}). Verwenden Sie .pt, .onnx oder .zip."
+  },
+  "preprocess": {
+    "channel": "Kanal",
+    "clahe": "CLAHE",
+    "fundusCrop": "Fundus-Zuschnitt (Kreis)",
+    "hint": "Muss der beim Training verwendeten Vorverarbeitung entsprechen; andernfalls verschlechtert sich die Leistung.",
+    "onnxWarn": "ONNX-Modelle unterstützen die native Vorverarbeitung noch nicht. Sie wird ignoriert.",
+    "reset": "Zurücksetzen",
+    "title": "Vorverarbeitung"
+  },
+  "ptDetectFailedDesc": "Python/ultralytics ist nicht bereit. Installieren Sie die Umgebung in den Einstellungen oder bearbeiten Sie die Klassen manuell im Panel.",
+  "ptDetectFailedTitle": "Modell ohne erkannte Klassen gespeichert",
+  "toast": {
+    "detections": "Inferenz: {{n}} Erkennungen ({{time}} ms)",
+    "error": "Inferenzfehler: {{error}}",
+    "noDetections": "Inferenz: 0 Erkennungen ({{time}} ms). Prüfen Sie die Klassen und den Konfidenzschwellenwert."
   }
 }

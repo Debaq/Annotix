@@ -1,0 +1,44 @@
+{
+  "import": {
+    "anyFile": "Todos os arquivos",
+    "axial": "Axial",
+    "axis": "Eixo dos cortes (NIfTI)",
+    "coronal": "Coronal",
+    "importing": "Importando…",
+    "pick": "Escolher arquivos",
+    "sagital": "Sagital",
+    "start": "Importar",
+    "threshold": "Sinal mínimo por corte",
+    "thresholdHint": "Cortes que são quase só ar não entram: seriam imagens pretas que o treinamento conta como puro fundo.",
+    "title": "Importar DICOM / NIfTI"
+  },
+  "report": {
+    "failed": "Arquivos que não puderam ser lidos ({{count}})",
+    "files": "Arquivos lidos",
+    "images": "Imagens criadas",
+    "kept": "Metadados de aquisição mantidos",
+    "notCovered": "O que esta desidentificação NÃO cobre",
+    "privateRemoved": "Mais {{count}} tags privadas do fabricante, descartadas em bloco.",
+    "reduced": "Mantido com redução: {{tags}} — a idade é em anos completos, não a data de nascimento.",
+    "removed": "Identificadores removidos ({{count}})",
+    "skipped": "Cortes vazios ignorados",
+    "subjects": "Sujeitos (pseudonimizados)",
+    "title": "O que entrou e o que foi removido"
+  },
+  "window": {
+    "center": "Centro",
+    "changesImage": "Alterar a janela muda a imagem que está sendo anotada, não apenas sua aparência. Uma marca feita sob uma janela pode não fazer sentido sob outra.",
+    "computed": "Janela calculada a partir da própria imagem: o arquivo não trazia nenhuma.",
+    "fromFile": "A janela veio do arquivo: é o que o scanner considerou adequado para esta aquisição.",
+    "preset": {
+      "angio": "Angio",
+      "cerebro": "Cérebro",
+      "higado": "Fígado",
+      "hueso": "Osso",
+      "mediastino": "Mediastino",
+      "pulmon": "Pulmão"
+    },
+    "title": "Janela",
+    "width": "Largura"
+  }
+}

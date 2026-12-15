@@ -125,5 +125,24 @@
     "done": "完了",
     "elapsed": "経過",
     "errors": "エラー"
+  },
+  "error": {
+    "invalidModelFile": "無効なモデルファイルです (.{{ext}})。.pt、.onnx、.zip のいずれかを使用してください。"
+  },
+  "preprocess": {
+    "channel": "チャンネル",
+    "clahe": "CLAHE",
+    "fundusCrop": "眼底クロップ（円形）",
+    "hint": "学習時に使用した前処理と一致させる必要があります。一致しないと性能が低下します。",
+    "onnxWarn": "ONNX モデルはネイティブの前処理にまだ対応していません。無視されます。",
+    "reset": "リセット",
+    "title": "前処理"
+  },
+  "ptDetectFailedDesc": "Python/ultralytics の準備ができていません。設定で環境をインストールするか、パネルでクラスを手動編集してください。",
+  "ptDetectFailedTitle": "クラスが検出されないままモデルを保存しました",
+  "toast": {
+    "detections": "推論：{{n}} 件を検出 ({{time}} ms)",
+    "error": "推論エラー：{{error}}",
+    "noDetections": "推論：検出 0 件 ({{time}} ms)。クラスと信頼度のしきい値を確認してください。"
   }
 }

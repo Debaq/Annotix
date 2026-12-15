@@ -322,7 +322,11 @@
     "timeseriesCsv": "時系列 CSV",
     "timeseriesCsvDesc": "系列ごとに 1 つの CSV（点ごとのラベル列付き）と annotations.csv・classes.csv",
     "timeseriesJson": "時系列 JSON",
-    "timeseriesJsonDesc": "系列ごとに 1 つの JSON。データと注釈をまとめて出力"
+    "timeseriesJsonDesc": "系列ごとに 1 つの JSON。データと注釈をまとめて出力",
+    "previewRasterized": "ラスタライズプレビュー",
+    "previewRasterizedDesc": "バウンディングボックスやポリゴンを描画した画像（ラベルなし）。アノテーションの目視確認に便利です",
+    "previewRasterizedLabels": "ラベル付きラスタライズプレビュー",
+    "previewRasterizedLabelsDesc": "ボックスとクラス名を重ねて描画した画像。ZIP には classes.txt の凡例が含まれます"
   },
   "notAvailable": "このプロジェクトタイプではエクスポートを利用できません",
   "preparing": "エクスポートを準備中...",

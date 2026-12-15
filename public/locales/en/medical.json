@@ -9,7 +9,8 @@
     "threshold": "Minimum signal per slice",
     "thresholdHint": "Slices that are almost all air do not come in: they would be black images that training counts as pure background.",
     "importing": "Importing…",
-    "start": "Import"
+    "start": "Import",
+    "anyFile": "All files"
   },
   "report": {
     "title": "What came in and what was stripped",

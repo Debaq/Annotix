@@ -1,0 +1,51 @@
+{
+  "agreement": "評価者間一致度",
+  "auditBroken": "破損：ログが改ざんされたか、書き込みが失われました",
+  "auditChain": "監査チェーン",
+  "auditValid": "正常、{{count}} 件のイベント",
+  "augmentation": "データ拡張",
+  "augmentationValue": "{{from}} 枚の画像から {{generated}} 件のバリエーションを生成（train は計 {{total}} 枚）",
+  "augmentationWhat": "変換",
+  "ciGroups": "{{groups}} グループ・{{n}} 件のサンプル",
+  "datasetHash": "構成ハッシュ",
+  "declared": "宣言済み",
+  "evidenceLevel": "エビデンスレベル",
+  "level": {
+    "declarativo": "宣言的",
+    "reproducible": "再現可能",
+    "trazable": "追跡可能",
+    "verificable": "検証可能"
+  },
+  "levelDesc": {
+    "declarativo": "モデルがあるだけで、それ以外はほとんどありません。アイデアの試行には適していますが、人に関わる判断には使えません。",
+    "reproducible": "それに加えて、分割が宣言され、母集団に被験者が含まれています。実験を再現でき、パーティション間のリークもありません。",
+    "trazable": "モデルが見たことのないデータで評価されており、ラベルの由来が分かっています。",
+    "verificable": "それに加えて、コーパスが複数回読影されています。ラベルのうち、基準によるものと適用した人によるものの割合が分かっています。"
+  },
+  "limitations": "このモデルが主張できないこと",
+  "modelHash": "モデルハッシュ",
+  "protocol": {
+    "exclusion": "除外基準",
+    "exclusionHint": "除外した対象とその理由。",
+    "inclusion": "選択基準",
+    "inclusionHint": "含めた対象：母集団、期間、紹介経路など…",
+    "intendedUse": "使用目的",
+    "intendedUseHint": "モデルの想定用途。スクリーニング用に学習したモデルを診断に使っても、学習が悪いのではなく、使い方が悪いのです。",
+    "intro": "一度宣言すれば、モデルコントラクトに転記されます。空欄の項目は補完されず、コントラクトの制限事項として表示されます。",
+    "modality": "モダリティと撮像条件",
+    "modalityHint": "機器、プロトコル、解像度。",
+    "population": "母集団とデータ源",
+    "populationHint": "サンプルの出所：単一施設か複数施設か、どの母集団か。",
+    "title": "研究プロトコル"
+  },
+  "provenance": "来歴",
+  "provenanceValue": "ラベル {{total}} 件 · 不明 {{unknown}} 件 · 却下 {{rejected}} 件",
+  "seed": "シード",
+  "splitUnit": "分割単位",
+  "testMetrics": "テスト指標（95% 区間付き）",
+  "title": "モデルコントラクト",
+  "write": "コントラクトを発行",
+  "writeFailed": "コントラクトを書き込めませんでした",
+  "writing": "書き込み中…",
+  "written": "モデルと同じ場所にコントラクトを書き込みました"
+}

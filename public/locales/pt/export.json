@@ -322,7 +322,11 @@
     "timeseriesCsv": "CSV de séries temporais",
     "timeseriesCsvDesc": "Um CSV por série com coluna de rótulo por ponto, mais annotations.csv e classes.csv",
     "timeseriesJson": "JSON de séries temporais",
-    "timeseriesJsonDesc": "Um JSON por série com os dados e as anotações juntos"
+    "timeseriesJsonDesc": "Um JSON por série com os dados e as anotações juntos",
+    "previewRasterized": "Pré-visualização rasterizada",
+    "previewRasterizedDesc": "Imagens com bounding boxes/polígonos desenhados sobre elas (sem rótulos). Útil para revisar visualmente as anotações",
+    "previewRasterizedLabels": "Pré-visualização rasterizada com rótulos",
+    "previewRasterizedLabelsDesc": "Imagens com caixas e nome da classe desenhados por cima. O ZIP inclui a legenda classes.txt"
   },
   "notAvailable": "Exportação não disponível para este tipo de projeto",
   "preparing": "Preparando exportação...",

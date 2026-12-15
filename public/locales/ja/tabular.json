@@ -22,5 +22,22 @@
   "deselectAll": "すべて解除",
   "selected": "選択済み",
   "saveConfig": "設定を保存",
-  "showingRows": "{{total}}行中{{shown}}行を表示"
+  "showingRows": "{{total}}行中{{shown}}行を表示",
+  "confirmDelete": "このテーブルを削除してもよろしいですか？この操作は元に戻せません。",
+  "create": "テーブルを作成",
+  "createFirst": "最初のテーブルを作成",
+  "createNewDesc": "名前と初期列を定義して、新しいテーブルを手動で作成します。",
+  "createNewTitle": "新しいテーブルを作成",
+  "editor": {
+    "addRow": "行を追加",
+    "noRows": "まだ行がありません。「行を追加」をクリックして開始してください。",
+    "title": "データを編集"
+  },
+  "placeholderColumns": "id, name, value, target",
+  "placeholderName": "例：results_2024",
+  "tableName": "テーブル名",
+  "tabs": {
+    "edit": "データを編集",
+    "view": "プレビューと設定"
+  }
 }

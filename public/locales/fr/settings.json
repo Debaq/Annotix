@@ -9,7 +9,9 @@
     "keyboardShortcuts": "Raccourcis Clavier",
     "browserAutomation": "Automatisation du Navigateur",
     "network": "Réseau",
-    "study": "Mode étude"
+    "study": "Mode étude",
+    "diagnostics": "Diagnostics",
+    "sam": "Segment Anything (SAM)"
   },
   "shortcuts": {
     "description": "Cliquez sur un badge de touche pour le réassigner. Appuyez sur Échap pour annuler.",
@@ -144,7 +146,9 @@
     "backTo": "Retour à",
     "prepareBackend": "Préparer le backend",
     "filterByTask": "Filtrer par tâche",
-    "allModels": "Tous les modèles"
+    "allModels": "Tous les modèles",
+    "scriptError": "Impossible de générer le script : {{error}}",
+    "scriptNote": "Généré par le même code qui exécute l’entraînement, avec des chemins d’exemple."
   },
   "cloud": {
     "gcp": {
@@ -203,6 +207,24 @@
     "errors": {
       "sessionId": "L'ID de session doit contenir de 3 à 32 caractères : lettres, chiffres, tiret et tiret bas uniquement.",
       "condition": "La condition accepte 32 caractères au maximum."
+    }
+  },
+  "diagnostics": {
+    "autoScroll": "Défilement automatique",
+    "clear": "Effacer",
+    "copied": "Journal copié dans le presse-papiers",
+    "copy": "Copier",
+    "description": "Journal des erreurs et avertissements de l’application. Copiez-le et collez-le lorsque vous signalez un problème.",
+    "empty": "(aucune entrée)",
+    "logFiles": {
+      "copyPath": "Copier le chemin",
+      "description": "Journaux persistants de l’application. Utiles si Annotix plante silencieusement ou échoue en arrière-plan.",
+      "noFiles": "(aucun fichier pour l’instant)",
+      "openFolder": "Ouvrir le dossier",
+      "path": "Chemin",
+      "pathCopied": "Chemin copié",
+      "title": "Fichiers journaux",
+      "totalLabel": "Total"
     }
   }
 }

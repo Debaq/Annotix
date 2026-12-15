@@ -139,5 +139,7 @@
     "submitted": "Lectura entregada",
     "submitDesc": "Hasta entregarla, tu lectura es un borrador y no entra en el cálculo de acuerdo.",
     "blindOn": "Sesión cegada: no ves las lecturas de los demás."
-  }
+  },
+  "confirmLeaveAndDelete": "Esto abandonará la sesión P2P y eliminará la copia local. ¿Continuar?",
+  "disconnectedBanner": "Desconectado de la sesión P2P. El proyecto está en solo lectura."
 }

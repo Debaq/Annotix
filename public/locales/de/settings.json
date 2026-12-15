@@ -9,7 +9,9 @@
     "keyboardShortcuts": "Tastaturkürzel",
     "browserAutomation": "Browser-Automatisierung",
     "network": "Netzwerk",
-    "study": "Studienmodus"
+    "study": "Studienmodus",
+    "diagnostics": "Diagnose",
+    "sam": "Segment Anything (SAM)"
   },
   "general": {
     "colorMode": "Erscheinungsbild",
@@ -94,7 +96,9 @@
     "backTo": "Zurück zu",
     "prepareBackend": "Backend vorbereiten",
     "filterByTask": "Nach Aufgabe filtern",
-    "allModels": "Alle Modelle"
+    "allModels": "Alle Modelle",
+    "scriptError": "Das Skript konnte nicht erzeugt werden: {{error}}",
+    "scriptNote": "Erzeugt vom selben Code, der das Training ausführt, mit Beispielpfaden."
   },
   "cloud": {
     "gcp": {
@@ -203,6 +207,24 @@
     "errors": {
       "sessionId": "Die Sitzungs-ID muss 3–32 Zeichen lang sein und darf nur Buchstaben, Ziffern, Bindestrich und Unterstrich enthalten.",
       "condition": "Die Bedingung erlaubt höchstens 32 Zeichen."
+    }
+  },
+  "diagnostics": {
+    "autoScroll": "Automatisch scrollen",
+    "clear": "Leeren",
+    "copied": "Protokoll in die Zwischenablage kopiert",
+    "copy": "Kopieren",
+    "description": "Fehler- und Warnprotokoll der Anwendung. Kopieren Sie es und fügen Sie es ein, wenn Sie ein Problem melden.",
+    "empty": "(keine Einträge)",
+    "logFiles": {
+      "copyPath": "Pfad kopieren",
+      "description": "Persistente App-Protokolle. Hilfreich, wenn Annotix unbemerkt abstürzt oder im Hintergrund fehlschlägt.",
+      "noFiles": "(noch keine Dateien)",
+      "openFolder": "Ordner öffnen",
+      "path": "Pfad",
+      "pathCopied": "Pfad kopiert",
+      "title": "Protokolldateien",
+      "totalLabel": "Gesamt"
     }
   }
 }

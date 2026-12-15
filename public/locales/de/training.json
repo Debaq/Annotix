@@ -394,6 +394,62 @@
       "neutral": {
         "pro": "No clear signals yet. Keep training.",
         "fun": "All calm for now 🧘 carrying on."
+      },
+      "boxDominates": {
+        "fun": "Box frisst cls ({{ratio}}×). cls-Gewicht erhöhen.",
+        "pro": "box_loss liegt im jüngsten Fenster im Mittel beim {{ratio}}-Fachen von cls_loss. Das Training konzentriert sich stark auf das Lokalisieren von Boxen und wenig auf das Klassifizieren. Wenn die Klassifikation ebenso wichtig ist wie die Detektion, erhöhen Sie das Gewicht „cls“ in der Loss-Konfiguration."
+      },
+      "clsDominates": {
+        "fun": "cls dominiert ({{ratio}}×). Klassenbalance prüfen.",
+        "pro": "cls_loss liegt im Mittel beim {{ratio}}-Fachen von box_loss. Das Modell klassifiziert gut, lokalisiert aber schlecht, oder es liegt ein starkes Klassenungleichgewicht vor. Prüfen Sie die Klassenverteilung und erwägen Sie, das Gewicht „box“ zu erhöhen."
+      },
+      "converged": {
+        "fun": "Obergrenze erreicht ({{metric}} {{value}} %). Exportieren 🎯",
+        "pro": "Konvergiert: {{metric}} = {{value}} % seit mehreren Epochen stabil. Das Modell hat aus diesem Zeitplan herausgeholt, was möglich war. Zusätzliche Epochen helfen nicht; exportieren und validieren Sie."
+      },
+      "deadModel": {
+        "fun": "Flaches Modell 💀 ({{metric}} {{value}} %). Grundlagen prüfen.",
+        "pro": "Mit {{metric}} = {{value}} % nach {{epochs}} Epochen lernt das Modell nicht. Das ist kein Tuning-Problem – prüfen Sie die Grundlagen: korrekt formatierte Labels, pretrained=True, vernünftige LR und ob der Datensatz tatsächlich enthält, was Sie erkennen wollen."
+      },
+      "dflHigh": {
+        "fun": "Ungenaue Boxen. dfl erhöhen.",
+        "pro": "Ein hoher dfl_loss im Vergleich zu box_loss bedeutet, dass die Verteilung der Box-Koordinaten nicht konvergiert: ungenaue Boxen. Erhöhen Sie das Gewicht „dfl“ oder verbessern Sie Qualität und Konsistenz der Annotation."
+      },
+      "earlyStop": {
+        "fun": "{{epochs}} Epochen ohne neuen Bestwert. Abbrechen ist vertretbar 🛑",
+        "pro": "Der Bestwert wurde seit {{epochs}} Epochen nicht übertroffen. Es gibt keine Garantie, dass es später nicht besser wird (LR-Zeitpläne können das Modell wiederbeleben), aber statistisch sinkt der Ertrag – es ist vernünftig, abzubrechen und den besten Stand zu behalten, wenn Rechenzeit zählt."
+      },
+      "lrDecayed": {
+        "fun": "LR nahe null. Keine Luft mehr für Verbesserung.",
+        "pro": "Die aktuelle LR ist im Vergleich zum Maximum winzig: Der Scheduler hat seinen Abklingbereich aufgebraucht. In diesem Stadium ändert sich das Modell kaum noch. Wenn es zuletzt keine Verbesserung gab, kommt sie nicht ohne Fortsetzung mit einem neuen Zyklus."
+      },
+      "lrTooHigh": {
+        "fun": "Loss springt (CV {{cv}} %). LR zu hoch, senken.",
+        "pro": "train_loss oszilliert mit einem Variationskoeffizienten von {{cv}} % und mehreren Vorzeichenwechseln und sinkt nicht. Das ist das klassische Muster einer zu hohen LR: Die Schritte schießen über das Minimum hinaus. Halbieren Sie lr0 oder aktivieren Sie cos_lr für einen sanften Abfall."
+      },
+      "lrTooLow": {
+        "fun": "Schneckentempo 🐢 LR erhöhen.",
+        "pro": "Nach mehreren Epochen bewegt sich die Metrik kaum und der Loss sinkt sehr langsam. Wahrscheinliche Ursache: lr0 zu klein oder Modell für die Aufgabe zu schwach. Erhöhen Sie lr0 um das 2- bis 3-Fache, probieren Sie ein größeres Modell oder prüfen Sie pretrained=True."
+      },
+      "noisy": {
+        "fun": "Zittriger Loss (CV {{cv}} %). Größerer Batch.",
+        "pro": "train_loss sinkt, aber mit hohem Rauschen (CV={{cv}} %). Das passiert bei kleinen Batches oder sehr heterogenen Daten: Jeder Batch liefert ein anderes Signal. Eine größere Batchgröße, aktiviertes AMP oder ein höheres nbs stabilisieren das Training."
+      },
+      "overfitSevere": {
+        "fun": "Starkes Overfitting 🚨 Gap {{gap}} und wachsend. Zurück zum Besten.",
+        "pro": "Anhaltendes starkes Overfitting: Die Lücke val_loss − train_loss ist auf {{gap}} gewachsen und weitet sich über mehrere Epochen weiter aus. Das Modell generalisiert nicht mehr. Stellen Sie den besten früheren Checkpoint wieder her und starten Sie mit mehr Regularisierung (weight_decay, Dropout, Augmentierung) oder mehr Daten neu."
+      },
+      "plateauLow": {
+        "fun": "Festgefahren bei {{value}} % 😬 Datensatz prüfen.",
+        "pro": "Festgefahren bei {{value}} %, einem niedrigen Niveau. Typische Ursachen: zu kleiner oder unausgewogener Datensatz, verrauschte Labels oder ein für die Komplexität des Problems ungeeignetes Modell. Prüfen Sie die Daten, bevor Sie Hyperparameter abstimmen."
+      },
+      "regression": {
+        "fun": "Eine Weile im Rückwärtsgang: {{metric}} {{best}}→{{now}} in {{epochs}} Epochen 📉",
+        "pro": "{{metric}} ist über {{epochs}} aufeinanderfolgende Epochen von {{best}} auf {{now}} gefallen. Das ist kein punktuelles Rauschen mehr: Das Modell ist stetig schlechter geworden. Es lohnt sich, mit dem besten Checkpoint zu vergleichen und, falls der Zeitplan keinen Erholungsmechanismus hat, abzubrechen und auf den besten Stand zurückzusetzen."
+      },
+      "warmupPhase": {
+        "fun": "Warmup 🔥 Geduld, es heizt noch auf",
+        "pro": "Warmup-Phase aktiv: Die LR steigt noch von einem niedrigen Wert in Richtung lr0. Die Metriken in diesem Abschnitt spiegeln das tatsächliche Trainingsverhalten noch nicht wider – warten Sie, bis sich die LR stabilisiert."
       }
     }
   },
@@ -413,7 +469,15 @@
     "exportModel": "Modell exportieren",
     "newTraining": "Neues Training starten",
     "exportReport": "PDF-Bericht exportieren",
-    "generatingReport": "Bericht wird erstellt..."
+    "generatingReport": "Bericht wird erstellt...",
+    "downloadBest": "best.pt herunterladen",
+    "downloadError": "Modell konnte nicht gespeichert werden",
+    "downloadExported": "Herunterladen",
+    "downloadLast": "last.pt herunterladen",
+    "downloadOk": "Modell gespeichert unter {{path}}",
+    "reportError": "Berichtserstellung fehlgeschlagen",
+    "reportOk": "Bericht gespeichert: {{path}}",
+    "reportPartial": "Bericht mit Warnungen erstellt"
   },
   "fineTune": "Feinabstimmung",
   "fineTuneFrom": "Feinabstimmung von: {{source}}",
@@ -486,5 +550,569 @@
     "selectNone": "Keine",
     "noneSelected": "Wähle mindestens eine Klasse zum Trainieren.",
     "summary": "{{selected}} von {{total}} Klassen. Nicht ausgewählte werden verworfen: Ihre Annotationen gelangen nicht in den Datensatz."
+  },
+  "augmentationPlan": {
+    "balance": "Wie die Varianten verteilt werden",
+    "balanceDesc": {
+      "balance": "Seltene Klassen erzeugen mehr Varianten, um sich der Mehrheitsklasse anzunähern. Eine Klasse mit zwei Beispielen zu vervielfachen schafft keine neuen Fälle: Es schafft zwei oft gesehene Fälle, und das Modell lernt sie auswendig.",
+      "manual": "Sie legen den Faktor für jede Klasse fest.",
+      "uniform": "Jedes Bild erzeugt die gleiche Anzahl an Varianten."
+    },
+    "balanceMode": {
+      "balance": "Klassen ausbalancieren",
+      "manual": "Faktor pro Klasse",
+      "uniform": "gleicher Faktor für alle Klassen"
+    },
+    "emptyKeepRatio": "Beibehaltener Anteil",
+    "emptyTile": {
+      "discard": "verwerfen",
+      "keep_all": "alle behalten",
+      "keep_fraction": "einen Anteil behalten"
+    },
+    "emptyTiles": "Kacheln ohne Annotationen",
+    "enable": "Korpus augmentieren",
+    "enableDesc": "Nur Trainingsset. Validierung und Test werden nie augmentiert: Eine Messung an selbst verformten Bildern misst nicht, wie das Modell bei neuen Daten abschneidet.",
+    "factor": "Varianten pro Bild",
+    "intro": "Wie der Korpus vor dem Training augmentiert wird. Die Augmentierung wird bei der Vorbereitung des Datensatzes materialisiert, nicht innerhalb der Trainingsschleife: Sie verlieren die Variation pro Epoche, gewinnen aber Bilder, die Sie öffnen und prüfen können, dieselbe Ausgabe bei gleichem Seed und die Abdeckung aller siebzehn Backends.",
+    "lateralTag": "Lateralität",
+    "lateralWarning": "Dieser Korpus ist {{modality}}, wo links und rechts diagnostisch relevant sind: Mit horizontalem Spiegeln kann das Modell die Lateralität nicht lernen. Das ist keine Dokumentationslücke, sondern ein Trainingsfehler.",
+    "maxFactor": "Obergrenze pro Klasse",
+    "minVisibility": "Mindestsichtbarkeit",
+    "minVisibilityDesc": "Wie viel einer Annotation nach dem Zuschneiden erhalten bleiben muss, damit sie behalten wird. 5 % einer Läsion zu behalten lehrt das Modell, dass das Fragment die ganze Läsion ist.",
+    "needsColor": "Keine Wirkung bei dieser Modalität: Sie ist monochrom und hat weder Farbton noch Sättigung.",
+    "noTransforms": "Auf diese Variante wurde letztlich keine Transformation angewendet.",
+    "off": "aus",
+    "overlap": "Überlappung (Anteil der Kachelseite)",
+    "param": {
+      "amount": "Stärke",
+      "angle": "Winkel",
+      "area": "Fläche",
+      "brightness": "Helligkeit",
+      "center": "Zentrum",
+      "contrast": "Kontrast",
+      "degrees": "Grad",
+      "factor": "Faktor",
+      "kernel": "Kernelgröße",
+      "ratio": "Verhältnis",
+      "scale": "Skalierung",
+      "sigma": "Sigma",
+      "x": "x (Anteil)",
+      "xDegrees": "Grad auf X",
+      "y": "y (Anteil)",
+      "yDegrees": "Grad auf Y"
+    },
+    "preview": "Eine Variante anzeigen",
+    "previewDesc": "Erzeugt vom selben Code, der den Datensatz vorbereitet, mit demselben Seed: Was Sie sehen, bekommt das Training.",
+    "previewDropped": "{{n}} Annotationen lagen außerhalb des Bildausschnitts oder unter der Mindestsichtbarkeit.",
+    "previewTiles": "Dieses Bild würde {{n}} Kacheln ergeben.",
+    "previewing": "Wird erzeugt…",
+    "rowsCols": "Zeilen × Spalten",
+    "summaryOn": "×{{factor}} · {{n}} Transformationen",
+    "tf": {
+      "brightness_contrast": "Helligkeit und Kontrast",
+      "flip_h": "Horizontal spiegeln",
+      "flip_v": "Vertikal spiegeln",
+      "gaussian_blur": "Gaußsche Unschärfe",
+      "gaussian_noise": "Gaußsches Rauschen",
+      "grayscale": "Graustufen",
+      "hue": "Farbton",
+      "motion_blur": "Bewegungsunschärfe",
+      "random_erasing": "Zufälliges Löschen",
+      "rotate": "Rotation",
+      "saturation": "Sättigung",
+      "sharpen": "Schärfen",
+      "shear": "Scherung",
+      "translate": "Verschiebung",
+      "zoom": "Zoom"
+    },
+    "tiling": "In Kacheln aufteilen",
+    "tilingDesc": "Für große Bilder mit kleinen Objekten: Wird ein 4000-px-Objektträger auf 640 verkleinert, wird aus einer 30 Pixel großen Mitose eine von fünf.",
+    "tilingInference": "Ein auf Kacheln trainiertes Modell muss auf Kacheln angewendet werden, und seine Vorhersagen müssen wieder zusammengesetzt werden. Die App macht das noch nicht.",
+    "title": "Augmentierung",
+    "transforms": "Transformationen",
+    "zoomCenter": {
+      "aleatorio": "zufällig",
+      "central": "zentriert"
+    }
+  },
+  "biomed": {
+    "anatomical": "Kein Spiegeln und keine großen Rotationen: Die anatomische Orientierung ist Information, kein Rauschen.",
+    "applied": "{{name}} angewendet, mit dem empfohlenen Split",
+    "apply": "Anwenden",
+    "domain": "Projektdomäne",
+    "domainHint": "Die Domäne bestimmt, welche Modelle und Presets angeboten werden. Ein allgemeines Projekt sieht überhaupt keine klinischen Begriffe.",
+    "domain_biomedical": "Biomedizinisch",
+    "domain_general": "Allgemein",
+    "freeOrientation": "Freies Spiegeln und Rotieren: Bei dieser Modalität ist die Orientierung beliebig.",
+    "modalities": "Modalitäten: {{list}}",
+    "noneForTask": "Für diesen Projekttyp gibt es noch keine biomedizinischen Presets.",
+    "preset": {
+      "bio_lesion_detect": "Läsionserkennung",
+      "bio_microscopy_seg": "Mikroskopie-Segmentierung",
+      "bio_pathology_tiles": "Histopathologie-Kacheln",
+      "bio_radiology_transfer": "Transfer bei wenig Daten (Radiologie)",
+      "bio_unet_seg": "Biomedizinische Segmentierung (U-Net)",
+      "bio_xray_classify": "Thorax-Röntgen"
+    }
+  },
+  "families": {
+    "axes": {
+      "access": {
+        "gated": "Erfordert Zustimmung zu den Bedingungen",
+        "non_commercial": "Nicht kommerziell",
+        "open": "Offen"
+      },
+      "domain": {
+        "biomedical": "Biomedizinisch",
+        "general": "Allgemein"
+      },
+      "modality": {
+        "any": "Beliebiges Bild",
+        "ct": "CT",
+        "ecg": "EKG",
+        "eeg": "EEG",
+        "fundus": "Fundus",
+        "microscopy": "Mikroskopie",
+        "mri": "MRT",
+        "oct": "OCT",
+        "series": "Zeitreihe",
+        "tabular": "Tabellarisch",
+        "ultrasound": "Ultraschall",
+        "wsi": "Whole-Slide (WSI)",
+        "xray": "Röntgen"
+      },
+      "speed": {
+        "fast": "Schnell",
+        "medium": "Mittel",
+        "slow": "Langsam"
+      },
+      "vram": {
+        "4to8gb": "4–8 GB",
+        "8to16gb": "8–16 GB",
+        "gt16gb": "Über 16 GB",
+        "le4gb": "Bis 4 GB"
+      }
+    },
+    "filters": {
+      "clear": "Filter zurücksetzen",
+      "domain": "Domäne",
+      "fitsIn": "Passt in",
+      "noneMatch": "Kein Modell dieses Backends entspricht den Filtern.",
+      "onlyOpen": "Nur offene Lizenz"
+    },
+    "items": {
+      "hf_classification": {
+        "beit": {
+          "avoid": "Bei bescheidener GPU: das langsamste in diesem Backend.",
+          "use": "Starkes selbstüberwachtes Pretraining, nützlich bei vielen Bildern und wenigen Labels."
+        },
+        "convnext": {
+          "avoid": "Bei minimalem Korpus: ResNet ist besser.",
+          "use": "Ein empfehlenswerter Mittelweg: Transformer-Genauigkeit mit dem Datenbedarf eines CNN."
+        },
+        "deit": {
+          "avoid": "Wenn Sie schon reichlich Daten haben: ViT oder Swin erreichen mehr.",
+          "use": "Destilliertes ViT: gleiches Schema, weniger Daten nötig."
+        },
+        "radiography": {
+          "avoid": "Andere Modalitäten und jede direkte klinische Anwendung: Laut den Autoren ist es nicht für die klinische Praxis gedacht.",
+          "use": "Thorax-Röntgen, besonders bei wenigen Labels: vortrainiert auf 882.775 echten Aufnahmen, genau dort, wo ein ImageNet-Backbone schwächelt."
+        },
+        "swin": {
+          "avoid": "Bei kleinem Korpus oder wenig VRAM.",
+          "use": "Hohe Genauigkeitsobergrenze und robust gegenüber Skalierungsänderungen."
+        },
+        "vit": {
+          "avoid": "Bei einigen hundert Bildern, wo ein vortrainiertes CNN besser abschneidet.",
+          "use": "Transformer-Klassifikation mit ImageNet-21k-Gewichten; der Weg zu späteren biomedizinischen Backbones."
+        }
+      },
+      "hf_detection": {
+        "conditional-detr": {
+          "avoid": "Bei sehr kleinem Korpus, wo jedes DETR zu kurz kommt.",
+          "use": "Schnellere Konvergenz als das einfache DETR bei gleichem Schema."
+        },
+        "deformable-detr": {
+          "avoid": "Wenn YOLO das Problem schon löst: Das Training kostet deutlich mehr.",
+          "use": "Wenn Sie DETR ohne dessen langsame Konvergenz wollen; auch besser bei kleinen Objekten."
+        },
+        "detr": {
+          "avoid": "In echten Projekten mit wenig Daten: Es braucht die meisten Bilder und Epochen zur Konvergenz.",
+          "use": "Die konzeptionelle Referenz für Transformer-Detektion, nützlich als mit der Literatur vergleichbare Baseline."
+        }
+      },
+      "hf_instance": {
+        "mask2former": {
+          "avoid": "Bei wenig VRAM: Es trainiert mit Batch 1 und ist trotzdem knapp.",
+          "use": "Höchste Qualität bei überlappenden Instanzen, mit großer GPU."
+        },
+        "maskformer": {
+          "avoid": "Wenn ein Polygon pro Objekt genügt: YOLO-seg trainiert viel schneller.",
+          "use": "Maskenbasierte Instanzen, wenn sich Objekte überlappen und eine Box nicht reicht."
+        }
+      },
+      "hf_pose": {
+        "convnext": {
+          "avoid": "Wenn das Projekt klein oder die Maschine bescheiden ist: ResNet kostet weniger bei kaum Unterschied.",
+          "use": "Mehr Genauigkeit als ResNet bei gleichem Top-down-Schema."
+        },
+        "hrnet": {
+          "avoid": "Wenn Sie maximale CPU-Geschwindigkeit brauchen.",
+          "use": "Die für Pose entworfene Architektur: Sie behält durchgehend hohe Auflösung und ist die Referenz für Keypoints."
+        },
+        "resnet": {
+          "avoid": "Wenn Sie sehr präzise Gelenke bei kleinen Körpern im Bild brauchen.",
+          "use": "Standard-Backbone für Pose: schnell, stabil und für die meisten Skelette ausreichend."
+        }
+      },
+      "hf_segmentation": {
+        "beit": {
+          "avoid": "Fast immer, wenn Sie keine große GPU haben: Es ist das schwerste in diesem Backend.",
+          "use": "Wenn die Genauigkeitsobergrenze entscheidet und Hardware keine Einschränkung ist."
+        },
+        "dpt": {
+          "avoid": "Wenn feine Kanten oder Geschwindigkeit wichtig sind.",
+          "use": "Global kohärente Masken in weiten Szenen."
+        },
+        "mask2former": {
+          "avoid": "Bei weniger als 8 GB VRAM oder nur einigen hundert Bildern.",
+          "use": "Die genaueste Option dieses Backends, wenn eine GPU vorhanden ist: ein klarer Sprung gegenüber MaskFormer."
+        },
+        "maskformer": {
+          "avoid": "Wenn Sie nur einfache Semantik brauchen: SegFormer leistet dasselbe günstiger.",
+          "use": "Wenn Sie semantische und Instanzsegmentierung unter einem einzigen Maskenformalismus wollen."
+        },
+        "mobilevit": {
+          "avoid": "Wenn Sie die beste Genauigkeit wollen: Es ist ein Kompromiss zugunsten der Größe.",
+          "use": "Segmentieren auf CPU oder bescheidener Hardware, ohne bei nutzlosen Ergebnissen zu landen."
+        },
+        "segformer": {
+          "avoid": "Bei kleinem Korpus: Transformer brauchen mehr Daten als ein U-Net.",
+          "use": "Moderne semantische Segmentierung mit gutem Kosten-Genauigkeits-Verhältnis und fertigen ADE20K-Gewichten."
+        },
+        "upernet": {
+          "avoid": "Projekte mit wenigen Klassen, wo sich der Aufwand nicht lohnt.",
+          "use": "Szenen mit vielen Klassen, die von einem skalenübergreifenden Decoder profitieren."
+        }
+      },
+      "pyod": {
+        "autoencoder": {
+          "avoid": "Bei wenig Daten: Statistische Methoden schneiden günstiger besser ab.",
+          "use": "Strukturierte Anomalien, wenn genug normale Daten vorliegen, um zu lernen, was normal ist."
+        },
+        "ensemble": {
+          "avoid": "Wenn Sie genau erklären müssen, warum etwas markiert wurde.",
+          "use": "Ein robuster Standard: Er kombiniert Kriterien und hält sich bei schmutzigen Daten gut."
+        },
+        "proximity": {
+          "avoid": "Bei vielen Daten: Der Aufwand wächst schnell mit der Größe.",
+          "use": "Durch Nachbarschaft definierte Anomalien: nützlich, wenn das Seltsame darin besteht, weit von allem anderen entfernt zu sein."
+        },
+        "statistical": {
+          "avoid": "Wenn die Anomalie ein komplexes Muster statt eines Extremwerts ist.",
+          "use": "Anomalieerkennung ohne aufwendiges Training: schnell, erklärbar und ein guter erster Durchgang."
+        }
+      },
+      "pypots": {
+        "gan": {
+          "avoid": "Wenn Sie Stabilität wollen: das am schwersten zu trainierende in diesem Backend.",
+          "use": "Imputation, die die Verteilung des Signals erhält, nicht nur den Mittelwert."
+        },
+        "rnn": {
+          "avoid": "Bei langen Lücken: Der Transformer nutzt entfernten Kontext besser.",
+          "use": "Sequenzielle Imputation, wenn die Lücken kurz sind und die lokale Reihenfolge entscheidet."
+        },
+        "transformer": {
+          "avoid": "Bei sehr kleinen Lücken: Einfache Interpolation genügt und braucht kein Training.",
+          "use": "Lücken imputieren anhand des Kontexts der gesamten Reihe und der anderen Variablen."
+        }
+      },
+      "pytorch_forecasting": {
+        "deepar": {
+          "avoid": "Wenn Sie nur den zentralen Punkt brauchen: N-HiTS ist günstiger.",
+          "use": "Wenn Sie Vorhersageintervalle statt nur eines Punktwerts wollen."
+        },
+        "nbeats": {
+          "avoid": "Wenn wichtige externe Kovariaten vorliegen: Es nutzt sie nicht.",
+          "use": "Leistungsstarke univariate Prognose ohne Feature Engineering."
+        },
+        "nhits": {
+          "avoid": "Wenn Sie die interpretierbare Zerlegung von N-BEATS brauchen.",
+          "use": "Ein effizienteres N-BEATS, besser bei langen Horizonten."
+        },
+        "tft": {
+          "avoid": "Einfache, kurze Reihen: das teuerste in diesem Backend bei geringem Nutzen.",
+          "use": "Prognose mit mehreren Kovariaten, wenn Sie auch wissen müssen, was das Ergebnis getrieben hat."
+        }
+      },
+      "rf_detr": {
+        "rfdetr": {
+          "avoid": "Wenn Sie beliebige Auflösungen brauchen: Es verlangt Vielfache von 32 und nichts unter 320 px.",
+          "use": "Gutes modernes Verhältnis von Genauigkeit und Geschwindigkeit, mit einer Apache-2.0-Lizenz, die für Closed-Source-Produkte geeignet ist."
+        }
+      },
+      "rt_detr": {
+        "rtdetr": {
+          "avoid": "Bei wenigen Bildern oder kleiner GPU: Es konvergiert langsamer als YOLO und braucht mehr Speicher.",
+          "use": "Wenn Sie Transformer-Genauigkeit ohne das NMS von YOLO wollen und GPU-Reserven haben."
+        },
+        "rtdetrv2": {
+          "avoid": "Bei kleinem Korpus: Es ist weiterhin ein DETR und braucht mehr Daten als YOLO.",
+          "use": "Verfeinertes RT-DETR mit mehr Größen zur Auswahl; die Variante S passt dort, wo RT-DETR-L nicht passt."
+        }
+      },
+      "sklearn": {
+        "boosting": {
+          "avoid": "Bei sehr wenigen Zeilen oder wenn Sie ein trivial interpretierbares Modell brauchen.",
+          "use": "Erste Wahl bei tabellarischen Daten: XGBoost und LightGBM gewinnen in der Praxis."
+        },
+        "ensemble": {
+          "avoid": "Wenn Sie Spitzenleistung anstreben: Boosting gewinnt meist.",
+          "use": "Random Forest als solide Baseline, die fast kein Tuning braucht."
+        },
+        "linear": {
+          "avoid": "Bei nichtlinearen Beziehungen zwischen den Variablen.",
+          "use": "Wenn Interpretierbarkeit entscheidet oder sehr wenige Zeilen vorliegen."
+        },
+        "neighbors": {
+          "avoid": "Bei vielen Spalten: Der Abstand verliert an Bedeutung und die Leistung sinkt.",
+          "use": "Eine Baseline ohne Annahmen über die Form der Daten."
+        },
+        "neural": {
+          "avoid": "Bei tabellarischen Daten mit wenig Daten: Boosting gewinnt fast immer und braucht weniger Tuning.",
+          "use": "Wenn reichlich Zeilen vorliegen und die Wechselwirkungen komplex sind."
+        },
+        "svm": {
+          "avoid": "Bei Tausenden von Zeilen: Es skaliert im Vergleich zu Boosting schlecht.",
+          "use": "Wenige Zeilen mit vielen Spalten und nichtlinearer Grenze."
+        }
+      },
+      "smp": {
+        "deeplab": {
+          "avoid": "Bei begrenzter GPU oder wenigen Bildern: viel schwerer als U-Net bei geringem Nutzen.",
+          "use": "Wenn Sie ein weites rezeptives Feld ohne Auflösungsverlust brauchen: Seine dilatierten Faltungen sind die CNN-Referenz."
+        },
+        "dpt": {
+          "avoid": "Wenn Sie Geschwindigkeit wollen oder wenig Daten haben: eines der langsamsten der Familie.",
+          "use": "Dichte Vorhersage mit einem Transformer, wenn die globale Kohärenz der Maske wichtiger ist als der Rand."
+        },
+        "fpn": {
+          "avoid": "Bei einheitlich skalierten Objekten, wo die Pyramide nichts bringt.",
+          "use": "Objekte in unterschiedlichen Maßstäben zu geringeren Kosten als PSPNet oder DeepLab."
+        },
+        "linknet": {
+          "avoid": "Wenn Objektgrenzen scharf sein müssen: Es tauscht Detail gegen Geschwindigkeit.",
+          "use": "Das leichteste der Familie: gut für Echtzeit oder eine kleine GPU."
+        },
+        "manet": {
+          "avoid": "Wenn U-Net das Ergebnis schon liefert: Es erhöht die Kosten ohne garantierten Gewinn.",
+          "use": "Wenn Objekte im selben Bild sehr unterschiedlich groß sind: Dafür ist seine Multiskalen-Attention gedacht."
+        },
+        "pan": {
+          "avoid": "Wenn Sie bereits ein funktionierendes U-Net haben: Der Wechsel fällt selten auf.",
+          "use": "Ausgewogenes Verhältnis von Geschwindigkeit und Genauigkeit, wenn LinkNet nicht reicht und U-Net sich nicht verbessert."
+        },
+        "pspnet": {
+          "avoid": "Bei kleinen Masken oder feinen Details: Sein Region-Pooling verwischt Ränder.",
+          "use": "Szenen mit starkem Kontext, in denen die Umgebung des Objekts zählt, nicht nur das Objekt."
+        },
+        "segformer": {
+          "avoid": "Unter einigen hundert Bildern, wo ein U-Net mit vortrainiertem Encoder gewinnt.",
+          "use": "Effizienter Transformer: generalisiert besser als CNNs bei überschaubaren Kosten."
+        },
+        "unet": {
+          "avoid": "In komplexen Szenen mit vielen Kontextklassen, wo Pyramidenarchitekturen das Gesamtbild besser erfassen.",
+          "use": "Standardausgangspunkt für Segmentierung und de facto Standard in der biomedizinischen Bildgebung. Funktioniert mit wenigen Masken."
+        },
+        "upernet": {
+          "avoid": "Projekte mit ein oder zwei Klassen: zu viel Architektur für das Problem.",
+          "use": "Komplexe Szenen mit mehreren Klassen, die einen skalenübergreifend vereinheitlichten Kontext brauchen."
+        }
+      },
+      "stumpy": {
+        "matrix-profile": {
+          "avoid": "Wenn Sie einen Klassifikator brauchen: Es beschreibt das Signal, es sagt keine Labels voraus.",
+          "use": "Motive und Diskorde finden, ohne Training und ohne Labels: ein idealer explorativer Durchgang."
+        }
+      },
+      "timm": {
+        "convnext": {
+          "avoid": "Wenn der Korpus wirklich klein ist: ResNet oder EfficientNet bleiben sicherer.",
+          "use": "Ein modernes CNN, das mit Transformern mithält und dabei weniger Daten braucht. Ein guter Mittelweg."
+        },
+        "efficientnet": {
+          "avoid": "Wenn Sie maximale CPU-Inferenzgeschwindigkeit brauchen: MobileNet ist direkter.",
+          "use": "Bessere Genauigkeit als ResNet bei ähnlichen Kosten; eine gute allgemeine Wahl bei mäßiger Datenmenge."
+        },
+        "eva": {
+          "avoid": "Auf einem Laptop fast immer: Es übersteigt 16 GB VRAM und ist das langsamste.",
+          "use": "Wenn Sie die Genauigkeitsobergrenze des Katalogs wollen und eine große GPU haben."
+        },
+        "mobilenet": {
+          "avoid": "Wenn Genauigkeit wichtiger ist als Größe.",
+          "use": "Klassifizieren auf CPU, Mobilgerät oder im Browser mit Modellen von wenigen MB."
+        },
+        "pathology": {
+          "avoid": "Kommerzielle Nutzung: Beide Gewichtssätze sind nicht kommerziell, und diese Bedingung wird an das trainierte Modell vererbt. Es liest auch keine ganzen Objektträger – es nimmt Kacheln, keine WSI.",
+          "use": "Bereits extrahierte Histopathologie-Kacheln: Das Pretraining auf H&E erfasst Gewebetextur, die ein ImageNet-Backbone nicht sieht."
+        },
+        "radimagenet": {
+          "avoid": "Außerhalb der Radiologie. Bei Histologie oder klinischer Fotografie bringt sein Pretraining nichts, und ein generisches ConvNeXt ist gleich gut oder besser.",
+          "use": "Wenig gelabelte Daten bei CT, MRT oder Ultraschall: Es startet von einem Backbone, das auf 1,35 Millionen Radiologiebildern statt auf ImageNet-Fotos trainiert wurde."
+        },
+        "resnet": {
+          "avoid": "Wenn Sie den letzten Genauigkeitspunkt suchen und Daten und GPU für einen Transformer haben.",
+          "use": "Eine unverzichtbare Baseline in der Klassifikation: trainiert mit wenigen Bildern, notfalls auf CPU, und ist die Kontrolle, an der alles andere gemessen wird."
+        },
+        "swin": {
+          "avoid": "Bei kleinem Korpus oder begrenzter GPU.",
+          "use": "Hierarchischer Transformer: gute Genauigkeitsobergrenze und besser als ViT bei gemischten Objektmaßstäben."
+        },
+        "vit": {
+          "avoid": "Bei einigen hundert Bildern: Ohne starkes Pretraining landet es unter einem ResNet.",
+          "use": "Bei mittlerem oder großem Datensatz und GPU: generalisiert besser als CNNs und ist die Grundlage der biomedizinischen Backbones."
+        }
+      },
+      "tsai": {
+        "cnn": {
+          "avoid": "Bei Mustern in sehr unterschiedlichen Maßstäben, wo Inception mehr Bereiche abdeckt.",
+          "use": "Einfache Faltung: schnell, interpretierbar und eine gute Baseline."
+        },
+        "inception": {
+          "avoid": "Bei sehr wenigen Samples, wo ROCKET zu einem Bruchteil der Kosten gewinnt.",
+          "use": "Eine starke Baseline für die Klassifikation von Reihen mit trainierbarer Architektur."
+        },
+        "resnet": {
+          "avoid": "Wenn sehr langer Kontext nötig ist: Ein Transformer erfasst ihn besser.",
+          "use": "1D-ResNet: solide und schnell zur Klassifikation von Signalen."
+        },
+        "rnn": {
+          "avoid": "Bei langen Reihen: langsam zu trainieren und mit entfernten Abhängigkeiten überfordert.",
+          "use": "Sequenzen, bei denen die Reihenfolge entscheidet und die Länge moderat ist."
+        },
+        "rocket": {
+          "avoid": "Wenn Sie die Architektur abstimmen oder das Modell interpretieren müssen: Es wird nicht per Gradient trainiert.",
+          "use": "Erste Wahl bei Reihen mit sehr wenigen Samples: trainiert in Sekunden und ist schwer zu schlagen."
+        },
+        "tcn": {
+          "avoid": "Wenn das Signal kurz ist: Ein einfaches CNN genügt.",
+          "use": "Eine faltungsbasierte Alternative zu RNNs: trainiert schneller und erfasst langen Kontext mit Dilatationen."
+        },
+        "transformer": {
+          "avoid": "Bei einigen hundert Fenstern: Es overfittet, bevor es lernt.",
+          "use": "Lange Reihen mit entfernten Abhängigkeiten, wenn genug Daten vorliegen."
+        },
+        "xception": {
+          "avoid": "Wenn Inception bei Ihnen schon funktioniert: Der Unterschied ist meist marginal.",
+          "use": "Separable Faltung: mehr Kapazität als das einfache CNN bei ähnlichen Kosten."
+        }
+      },
+      "tslearn": {
+        "kmeans": {
+          "avoid": "Bei vielen langen Reihen: DTW ist teuer.",
+          "use": "Reihen nach Form gruppieren und dabei zeitliche Verschiebungen zulassen, mit DTW."
+        },
+        "kshape": {
+          "avoid": "Wenn die zeitliche Verschiebung das ist, was Sie erfassen wollen: DTW geht damit besser um.",
+          "use": "Gruppieren nach normalisierter Form, invariant gegenüber Amplitude und Offset."
+        }
+      },
+      "yolo": {
+        "yolo": {
+          "avoid": "Wenn Sie maximale Genauigkeit unabhängig von der Geschwindigkeit brauchen oder wenn die AGPL-3.0-Lizenz für die Auslieferung Ihres Produkts nicht passt.",
+          "use": "Erste Wahl für Detektion: trainiert schnell, verträgt kleine Datensätze und exportiert in fast jede Runtime."
+        }
+      }
+    },
+    "labels": {
+      "avoidWhen": "Vermeiden, wenn",
+      "license": "Lizenz",
+      "licenseInherited": "Die Lizenz des Basismodells wird an das trainierte Modell vererbt und begleitet es bis zum Einsatz.",
+      "licenseVaries": "Jedes Modell im Repository hat seine eigene: Prüfen Sie seine Karte.",
+      "minSamples": "Grobe Datenuntergrenze",
+      "minSamplesCaveat": "Eine Größenordnung, keine Grenze: Darunter schneidet meist eine einfachere Familie besser ab.",
+      "minSamplesValue": "ab ca. {{count}} gelabelten Proben",
+      "noBiomedicalYet": "Im Katalog gibt es noch keine biomedizinisch vortrainierten Modelle. Als biomedizinisch markierte Familien sind generalistische Architekturen, die mit dem richtigen Preset bei dieser Bildgebung gut funktionieren.",
+      "pretrainedOn": "Vortrainiert auf",
+      "pretrainedOnNone": "Von Grund auf trainiert",
+      "reference": "Referenzleistung",
+      "referenceCaveat": "Veröffentlichte Metrik auf einem anderen Datensatz. Nützlich, um Familien untereinander zu vergleichen, nicht um vorherzusagen, was Ihr Korpus liefern wird.",
+      "speed": "Geschwindigkeit",
+      "title": "So wählen Sie aus",
+      "useWhen": "Verwenden, wenn",
+      "vram": "GPU-Speicher",
+      "vramCaveat": "Schätzung mit den Standardeinstellungen des Backends."
+    }
+  },
+  "readiness": {
+    "corpus": "{{images}} Bilder · {{subjects}} Subjekte",
+    "correction": "Das ist keine fehlende Dokumentation: Das Modell wird wahrscheinlich schlecht trainiert",
+    "noBlock": "Nichts davon blockiert das Training. Was bei fehlenden Angaben sinkt, ist das, was der Modellvertrag beanspruchen kann.",
+    "title": "Wenn Sie jetzt trainieren, lautet der Vertrag:",
+    "toReach": "Um „{{level}}“ zu erreichen, fehlt Ihnen noch:",
+    "warn": {
+      "clase_con_pocos_ejemplos_multiplicada": "Eine Klasse mit wenigen Beispielen wird durch Augmentierung vervielfacht ({{detail}}: Klasse, Beispiele und Faktor). Das schafft keine neuen Fälle: Es schafft dieselben, oft gesehenen, und das Modell lernt sie auswendig.",
+      "lectura_unica": "Lesen Sie den Korpus mehr als einmal: Ohne Interrater-Übereinstimmung lässt sich nicht sagen, wie viel des Labels Kriterium ist und wie viel auf die anwendende Person entfällt.",
+      "procedencia_desconocida": "Die Herkunft von {{detail}} Labels ist unbekannt: Es lässt sich nicht behaupten, welcher Teil von Hand gezeichnet wurde.",
+      "reparto_sin_declarar": "Deklarieren Sie die Split-Richtlinie: Derzeit entscheiden sich Einheit und Seed von selbst, und der Split lässt sich außerhalb der App nicht reproduzieren.",
+      "sin_criterios": "Deklarieren Sie Ein- und Ausschlusskriterien: Der Vertrag kann nicht sagen, wen dieses Modell repräsentiert.",
+      "sin_modalidad": "Die medizinischen Bilder deklarieren keine Modalität: Es lässt sich nicht prüfen, ob die Vorverarbeitung zum Korpus passt.",
+      "sin_sujetos": "Laden Sie das Subjekt der Proben: Ohne es lässt sich nicht ausschließen, dass derselbe Patient sowohl im Training als auch im Test vorkommt.",
+      "sin_test": "Fordern Sie ein Testset an: Ohne es sind die Metriken Validierungsmetriken, verzerrt durch die Auswahl der besten Epoche.",
+      "sujeto_a_medias": "{{detail}} Proben ohne Subjekt: Die eine Hälfte wird nach Subjekt, die andere nach Bild gruppiert, ohne dass etwas darauf hinweist.",
+      "teselado_exige_inferencia_por_teselas": "Beim Kacheln muss das Modell Kachel für Kachel angewendet und seine Vorhersagen müssen wieder zusammengesetzt werden. Auf dem ganzen Bild ausgeführt liefert es Ergebnisse, die nicht zu den gemessenen passen.",
+      "tipo_de_anotacion_sin_augmentacion": "Annotationen vom Typ „{{detail}}“ können nicht augmentiert werden: Diese Bilder gehen ohne Varianten ein.",
+      "volteo_en_modalidad_lateralizada": "Der Korpus ist {{detail}} und das Preset spiegelt horizontal. Das Modell kann die Lateralität nicht lernen, und die Lateralität ist diagnostisch."
+    }
+  },
+  "splitPolicy": {
+    "apply": "Anwenden",
+    "differs": "Dieser Lauf verwendet nicht die empfohlenen Anteile ({{val}} / {{test}}).",
+    "intro": "Wie der Korpus dieses Projekts aufgeteilt wird. Nichts davon blockiert das Training: Was nicht erfüllt ist, erscheint als Warnung im Split-Bericht.",
+    "recommended": "Empfohlene Anteile (Val / Test)",
+    "requireTest": "Testset verlangen",
+    "requireTestDesc": "Training ohne Testset ist weiterhin erlaubt; der Bericht vermerkt, dass die deklarierte Richtlinie nicht erfüllt wurde.",
+    "seed": "Seed",
+    "seedDerived": "vom Projekt abgeleitet",
+    "seedDesc": "Wenn Sie ihn deklarieren, lässt sich der Split außerhalb der App reproduzieren.",
+    "testShort": "mit Test",
+    "title": "Split-Richtlinie",
+    "unit": {
+      "auto": "automatisch",
+      "item": "Probe",
+      "subject": "Subjekt",
+      "video": "Video"
+    },
+    "unitDesc": {
+      "auto": "Die übliche Kaskade: Subjekt, falls vorhanden, sonst Video, sonst jedes Bild einzeln.",
+      "item": "Jede Probe einzeln. Ein bewusster Verzicht auf Gruppierung, kein Versehen.",
+      "subject": "Gruppiert nach Subjekt und warnt vor Proben ohne Subjekt, statt sie stillschweigend durchzulassen.",
+      "video": "Gruppiert nach Video und ignoriert das Subjekt. Für Korpora, bei denen das Subjekt nicht die unabhängige Einheit ist."
+    },
+    "unitLabel": "Gruppierungseinheit"
+  },
+  "splitReport": {
+    "declared": "deklarierte Einheit: {{unit}}",
+    "groupedBy": "Gruppiert nach {{unit}}",
+    "groups": "Gruppen",
+    "images": "Bilder",
+    "seed": "Seed {{seed}}",
+    "subjects": "Subjekte",
+    "title": "Wie der Korpus aufgeteilt wurde",
+    "undeclared": "{{count}} Proben ohne deklariertes Subjekt: Diese werden nach Bild gruppiert, nicht nach Subjekt.",
+    "unit": {
+      "item": "Bild",
+      "subject": "Subjekt",
+      "video": "Video"
+    },
+    "warnings": {
+      "class_absent_in_test": "Die Klasse „{{class}}“ kommt im Test nicht vor: Sie wird nicht ausgewertet, egal wie gut die Gesamtmetrik aussieht.",
+      "class_absent_in_val": "Die Klasse „{{class}}“ kommt in der Validierung nicht vor: Ihr Fortschritt lässt sich während des Trainings nicht verfolgen.",
+      "no_test": "Kein Testset: Die Metriken sind Validierungsmetriken und durch die Auswahl der besten Epoche verzerrt.",
+      "single_group": "Der gesamte Korpus ist eine einzige Gruppe: Es gibt keinen echten Split, und die Validierung misst an dem, worauf trainiert wird.",
+      "subject_partially_declared": "Einige Proben haben ein Subjekt, andere nicht: Die eine Hälfte wird nach Subjekt, die andere nach Bild gruppiert.",
+      "test_required_absent": "Dieses Projekt deklariert, dass seine Trainingsläufe ein Testset haben müssen, und dieser hat keines: Die Metriken sind Validierungsmetriken.",
+      "unit_unavailable": "Der Split wurde nach Subjekt deklariert, und keine Probe hat eines: Es wurde nach dem gruppiert, was vorhanden war, und keine Zahl zeigt das an."
+    }
   }
 }

@@ -209,5 +209,8 @@
     "videoPropagate": {
       "name": "将框复制到下一帧"
     }
-  }
+  },
+  "navigateImages": "浏览图像",
+  "save": "保存",
+  "selectClass": "选择类别"
 }

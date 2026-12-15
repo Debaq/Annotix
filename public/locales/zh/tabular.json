@@ -22,5 +22,22 @@
   "deselectAll": "取消全选",
   "selected": "已选择",
   "saveConfig": "保存配置",
-  "showingRows": "显示 {{shown}} / {{total}} 行"
+  "showingRows": "显示 {{shown}} / {{total}} 行",
+  "confirmDelete": "确定要删除此表吗？此操作无法撤销。",
+  "create": "创建表",
+  "createFirst": "创建第一个表",
+  "createNewDesc": "通过定义名称和初始列手动创建新表。",
+  "createNewTitle": "创建新表",
+  "editor": {
+    "addRow": "添加行",
+    "noRows": "暂无行。点击“添加行”开始。",
+    "title": "编辑数据"
+  },
+  "placeholderColumns": "id, name, value, target",
+  "placeholderName": "例如 results_2024",
+  "tableName": "表名",
+  "tabs": {
+    "edit": "编辑数据",
+    "view": "预览与配置"
+  }
 }

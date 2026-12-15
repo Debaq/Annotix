@@ -52,5 +52,17 @@
   "updateDismiss": "Dismiss",
   "loadingProject": "Loading project...",
   "expand": "Expand",
-  "collapse": "Collapse"
+  "collapse": "Collapse",
+  "boundingBox": "Bounding Box",
+  "classification": "Classification",
+  "error": "Error",
+  "instanceSegmentation": "Instance Segmentation",
+  "keypoints": "Keypoints",
+  "landmarks": "Landmarks",
+  "moveDown": "Move down",
+  "moveUp": "Move up",
+  "obb": "Oriented Box",
+  "polygon": "Polygon",
+  "refresh": "Refresh",
+  "segmentation": "Segmentation"
 }

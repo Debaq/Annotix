@@ -9,7 +9,9 @@
     "keyboardShortcuts": "Scorciatoie da Tastiera",
     "browserAutomation": "Automazione del Browser",
     "network": "Rete",
-    "study": "Modalità studio"
+    "study": "Modalità studio",
+    "diagnostics": "Diagnostica",
+    "sam": "Segment Anything (SAM)"
   },
   "shortcuts": {
     "description": "Clicca su un badge tasto per riassegnarlo. Premi Escape per annullare.",
@@ -144,7 +146,9 @@
     "backTo": "Torna a",
     "prepareBackend": "Preparare il backend",
     "filterByTask": "Filtra per attività",
-    "allModels": "Tutti i modelli"
+    "allModels": "Tutti i modelli",
+    "scriptError": "Impossibile generare lo script: {{error}}",
+    "scriptNote": "Generato dallo stesso codice che esegue l'addestramento, con percorsi di esempio."
   },
   "cloud": {
     "gcp": {
@@ -203,6 +207,24 @@
     "errors": {
       "sessionId": "L'ID sessione deve avere da 3 a 32 caratteri: solo lettere, cifre, trattino e trattino basso.",
       "condition": "La condizione accetta al massimo 32 caratteri."
+    }
+  },
+  "diagnostics": {
+    "autoScroll": "Scorrimento automatico",
+    "clear": "Cancella",
+    "copied": "Log copiato negli appunti",
+    "copy": "Copia",
+    "description": "Registro di errori e avvisi dell'applicazione. Copialo e incollalo quando segnali un problema.",
+    "empty": "(nessuna voce)",
+    "logFiles": {
+      "copyPath": "Copia percorso",
+      "description": "Log persistenti dell'app. Utili se Annotix si chiude in silenzio o fallisce in background.",
+      "noFiles": "(ancora nessun file)",
+      "openFolder": "Apri cartella",
+      "path": "Percorso",
+      "pathCopied": "Percorso copiato",
+      "title": "File di log",
+      "totalLabel": "Totale"
     }
   }
 }

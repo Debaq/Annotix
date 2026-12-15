@@ -25,5 +25,10 @@
   "updated": "Aktualisiert",
   "description": "Füge Kategorien für dieses Projekt hinzu, bearbeite oder lösche sie.",
   "save": "Änderungen speichern",
-  "cancel": "Abbrechen"
+  "cancel": "Abbrechen",
+  "descriptionHelp": "Hinweise oder Kriterien zur Annotation dieser Klasse.",
+  "descriptionPlaceholder": "Beschreiben Sie diese Klasse…",
+  "editDescription": "Beschreibung",
+  "moveDown": "Nach unten",
+  "moveUp": "Nach oben"
 }

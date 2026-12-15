@@ -5,5 +5,34 @@
   "delete": "Löschen",
   "confirmDelete": "Möchten Sie diese Annotation wirklich löschen?",
   "expand": "Erweitern",
-  "collapse": "Einklappen"
+  "collapse": "Einklappen",
+  "provenance": {
+    "author": "Autor",
+    "confidence": "Konfidenz",
+    "created": "Erstellt",
+    "model": "Modell",
+    "modelGone": "das Modell ist nicht mehr im Projekt vorhanden",
+    "origin": "Herkunft",
+    "origins": {
+      "adjudicated": "entschieden",
+      "import": "importiert",
+      "manual": "von Hand gezeichnet",
+      "model": "von einem Modell vorgeschlagen",
+      "track": "aus einem Track konsolidiert",
+      "unknown": "unbekannt"
+    },
+    "review": "Prüfung",
+    "reviewed": "Geprüft am",
+    "reviewedBy": "Geprüft von",
+    "reviews": {
+      "accepted": "unverändert akzeptiert",
+      "corrected": "korrigiert",
+      "rejected": "abgelehnt",
+      "reviewed": "geprüft",
+      "unreviewed": "ungeprüft"
+    },
+    "title": "Herkunftsnachweis",
+    "unknownNote": "Sie stammt aus der Zeit vor der Herkunftserfassung: Es lässt sich nicht feststellen, ob eine Person sie gezeichnet oder ein Modell sie vorgeschlagen hat.",
+    "updated": "Bearbeitet"
+  }
 }

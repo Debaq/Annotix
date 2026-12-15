@@ -25,5 +25,10 @@
   "updated": "已更新",
   "description": "为此项目添加、编辑或删除可用类别。",
   "save": "保存更改",
-  "cancel": "取消"
+  "cancel": "取消",
+  "descriptionHelp": "标注此类别的备注或标准。",
+  "descriptionPlaceholder": "描述此类别…",
+  "editDescription": "描述",
+  "moveDown": "下移",
+  "moveUp": "上移"
 }

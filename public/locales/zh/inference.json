@@ -125,5 +125,24 @@
     "done": "完成",
     "elapsed": "已用",
     "errors": "错误"
+  },
+  "error": {
+    "invalidModelFile": "无效的模型文件 (.{{ext}})。请使用 .pt、.onnx 或 .zip。"
+  },
+  "preprocess": {
+    "channel": "通道",
+    "clahe": "CLAHE",
+    "fundusCrop": "眼底裁剪（圆形）",
+    "hint": "必须与训练时使用的预处理一致；否则性能会下降。",
+    "onnxWarn": "ONNX 模型暂不支持原生预处理，该设置将被忽略。",
+    "reset": "重置",
+    "title": "预处理"
+  },
+  "ptDetectFailedDesc": "Python/ultralytics 尚未就绪。请前往“设置”安装环境，或在面板中手动编辑类别。",
+  "ptDetectFailedTitle": "模型已保存，但未检测到类别",
+  "toast": {
+    "detections": "推理：{{n}} 个检测结果（{{time}} ms）",
+    "error": "推理错误：{{error}}",
+    "noDetections": "推理：0 个检测结果（{{time}} ms）。请检查类别和置信度阈值。"
   }
 }

@@ -138,5 +138,6 @@
     "exportLjspeech": "LJSpeechエクスポート",
     "exportLjspeechDesc": "LJSpeech形式でエクスポート（wavs/ + metadata.csv）",
     "exporting": "エクスポート中..."
-  }
+  },
+  "autoplay": "自動再生"
 }

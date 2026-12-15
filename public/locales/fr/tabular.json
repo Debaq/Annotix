@@ -22,5 +22,22 @@
   "deselectAll": "Tout désélectionner",
   "selected": "sélectionnées",
   "saveConfig": "Enregistrer la configuration",
-  "showingRows": "Affichage de {{shown}} sur {{total}} lignes"
+  "showingRows": "Affichage de {{shown}} sur {{total}} lignes",
+  "confirmDelete": "Voulez-vous vraiment supprimer ce tableau ? Cette action est irréversible.",
+  "create": "Créer un tableau",
+  "createFirst": "Créer le premier tableau",
+  "createNewDesc": "Créez manuellement un nouveau tableau en définissant son nom et ses colonnes initiales.",
+  "createNewTitle": "Créer un nouveau tableau",
+  "editor": {
+    "addRow": "Ajouter une ligne",
+    "noRows": "Aucune ligne pour l’instant. Cliquez sur « Ajouter une ligne » pour commencer.",
+    "title": "Modifier les données"
+  },
+  "placeholderColumns": "id, name, value, target",
+  "placeholderName": "p. ex. resultats_2024",
+  "tableName": "Nom du tableau",
+  "tabs": {
+    "edit": "Modifier les données",
+    "view": "Aperçu et configuration"
+  }
 }

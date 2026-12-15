@@ -1,0 +1,27 @@
+{
+  "basis": "{{raters}} 人の評価者が読影した {{items}} 件のサンプルに基づく",
+  "blandAltman": "バイアス {{bias}} px。差の 95% は {{low}} から {{high}} の間に収まります。",
+  "calculating": "計算中…",
+  "ci": "95% CI [{{low}}, {{high}}]",
+  "classConflicts": "クラスの不一致 {{count}} 件",
+  "onlyOne": "1 人のみが確認 {{count}} 件",
+  "queue": "不一致（大きい順）",
+  "queueHelp": "クリックすると開いて解決できます。数値は読影結果の隔たりの大きさです。",
+  "reading": {
+    "aceptable": "まずまずの一致度で、改善の余地が大きく残っています。",
+    "casi_perfecto": "ほぼ完全な一致です。",
+    "moderado": "中程度の一致です。",
+    "peor_que_azar": "偶然以下：読影結果が体系的に矛盾しています。",
+    "pobre": "一致度が低い：基準が一貫して適用されていません。",
+    "sustancial": "かなりの一致です。"
+  },
+  "recalculate": "再計算",
+  "statistic": {
+    "bland_altman": "Bland-Altman",
+    "cohen_kappa": "Cohen の κ",
+    "dice": "読影間の平均 Dice",
+    "fleiss_kappa": "Fleiss の κ",
+    "iou": "読影間の平均 IoU"
+  },
+  "title": "評価者間一致度"
+}

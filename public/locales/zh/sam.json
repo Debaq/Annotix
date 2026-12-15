@@ -1,0 +1,58 @@
+{
+  "catalog": {
+    "domain": {
+      "general": "通用",
+      "microscopia": "显微镜",
+      "radiologia": "放射学"
+    },
+    "downloaded": "{{name}} 已下载，可以使用",
+    "downloading": "正在下载…",
+    "license": "许可证：{{license}}",
+    "part": {
+      "decoder": "解码器",
+      "encoder": "编码器"
+    },
+    "progress": "{{part}}：{{pct}}%",
+    "source": "来源",
+    "title": "可下载的模型",
+    "unverified": "未测试",
+    "unverifiedHelp": "可以下载，但尚无人验证它能否在此应用中正常工作。",
+    "verified": "已测试",
+    "verifiedHelp": "已有人用应用的冒烟测试运行过此模型：它不仅能加载，还能完成分割。"
+  },
+  "panel": {
+    "candidates": "个候选",
+    "clear": "清除",
+    "encoding": "编码中...",
+    "generate": "生成掩码",
+    "granularity": "粒度",
+    "overlap": "与标注的重叠",
+    "predIou": "最小预测 IoU",
+    "progress": "处理中...",
+    "refine": "点击细化",
+    "refineExit": "退出细化",
+    "refineHelp": "左键单击：+ 点。Shift+单击：− 点。拖动：边界框。Tab：切换掩码。Enter：接受。Esc：放弃。",
+    "refineRunning": "正在计算掩码...",
+    "stability": "最小稳定性",
+    "title": "SAM Assist"
+  },
+  "section": {
+    "appLevelHint": "SAM 模型存储在应用级别，并在所有项目中使用。",
+    "clearCache": "释放 SAM 内存",
+    "decoders": "解码器",
+    "deleteConfirm": "删除模型“{{name}}”？",
+    "empty": "没有模型。请上传一个。",
+    "encoders": "编码器",
+    "hqMode": "HQ 模式 (32×32)",
+    "hqModeHint": "候选更多，速度更慢",
+    "loadPair": "加载所选组合",
+    "pairLoaded": "组合已加载",
+    "selectOnnx": "选择 ONNX 文件",
+    "title": "Segment Anything (SAM)",
+    "uploadDecoder": "上传解码器",
+    "uploadEncoder": "上传编码器"
+  },
+  "title": "Segment Anything",
+  "toolbarTooltip": "生成 SAM 掩码",
+  "toolbarTooltipNoModel": "请在“设置”→ SAM 中加载一组编码器/解码器"
+}

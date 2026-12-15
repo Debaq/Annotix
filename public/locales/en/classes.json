@@ -25,5 +25,10 @@
   "updated": "Updated",
   "description": "Add, edit, or delete the available categories for this project.",
   "save": "Save changes",
-  "cancel": "Cancel"
+  "cancel": "Cancel",
+  "descriptionHelp": "Notes or criteria for annotating this class.",
+  "descriptionPlaceholder": "Describe this class…",
+  "editDescription": "Description",
+  "moveDown": "Move down",
+  "moveUp": "Move up"
 }

@@ -32,5 +32,9 @@
   "extractingPdf": "PDF {{current}}/{{total}}",
   "dropImages": "여기에 이미지를 놓으세요",
   "dropHint": "프로젝트에 추가할 이미지",
-  "dropNoProject": "먼저 프로젝트를 열어주세요"
+  "dropNoProject": "먼저 프로젝트를 열어주세요",
+  "expand": "갤러리 확장 (G)",
+  "hide": "갤러리 숨기기",
+  "show": "갤러리 표시 (G)",
+  "toggleMode": "간략 갤러리 (G)"
 }

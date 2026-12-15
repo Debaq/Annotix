@@ -14,5 +14,15 @@
   "brightness": "明るさ",
   "contrast": "コントラスト",
   "temperature": "色温度",
-  "sharpness": "シャープネス"
+  "sharpness": "シャープネス",
+  "claheLuma": "輝度",
+  "claheLumaTip": "輝度で平坦化します（色を保持）",
+  "claheRgbTip": "R/G/B を個別に平坦化します（色かぶりを補正できます）",
+  "reclassified": "{{n}} 件のアノテーションを「{{name}}」に変更しました",
+  "draftDiscarded": "画像を切り替えたため、未完了の描画は破棄されました",
+  "readOnlyHint": "読み取り専用: この項目は P2P セッションであなたに割り当てられていません",
+  "hintPointsDrawing": "クリック: 点を追加 · 点をドラッグして移動 · Backspace: 最後の点を削除 · Enter: 保存 · Esc: キャンセル",
+  "hintPointsPaused": "描画一時停止中: 元のツールに戻ると続行できます · Enter: 保存 · Esc: キャンセル",
+  "hintLandmarksEditing": "点をドラッグして移動 · 点を右クリックして削除 · Del: アノテーションを削除",
+  "hintKeypointsEditing": "点をドラッグして移動 · 点を右クリックして非表示/表示を切り替え · Del: アノテーションを削除"
 }

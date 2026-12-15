@@ -44,5 +44,7 @@
     "noName": "Entre un nom de projet",
     "noCanonical": "Il doit y avoir au moins une classe canonique.",
     "pending": "Il reste des classes non assignées. Assigne-les à une canonique ou rejette-les explicitement."
-  }
+  },
+  "dragHint": "glisser",
+  "menu": "Menu"
 }

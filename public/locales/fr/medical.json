@@ -1,0 +1,44 @@
+{
+  "import": {
+    "anyFile": "Tous les fichiers",
+    "axial": "Axial",
+    "axis": "Axe des coupes (NIfTI)",
+    "coronal": "Coronal",
+    "importing": "Importation…",
+    "pick": "Choisir des fichiers",
+    "sagital": "Sagittal",
+    "start": "Importer",
+    "threshold": "Signal minimal par coupe",
+    "thresholdHint": "Les coupes presque entièrement composées d’air ne sont pas importées : ce seraient des images noires que l’entraînement compte comme pur arrière-plan.",
+    "title": "Importer DICOM / NIfTI"
+  },
+  "report": {
+    "failed": "Fichiers illisibles ({{count}})",
+    "files": "Fichiers lus",
+    "images": "Images créées",
+    "kept": "Métadonnées d’acquisition conservées",
+    "notCovered": "Ce que cette dépersonnalisation ne couvre PAS",
+    "privateRemoved": "Plus {{count}} balises privées de constructeur, supprimées en bloc.",
+    "reduced": "Conservé de façon réduite : {{tags}} — l’âge est en années entières, pas la date de naissance.",
+    "removed": "Identifiants supprimés ({{count}})",
+    "skipped": "Coupes vides ignorées",
+    "subjects": "Sujets (pseudonymisés)",
+    "title": "Ce qui est entré et ce qui a été retiré"
+  },
+  "window": {
+    "center": "Centre",
+    "changesImage": "Modifier la fenêtre change l’image annotée, pas seulement son apparence. Un tracé réalisé avec une fenêtre peut ne plus avoir de sens avec une autre.",
+    "computed": "Fenêtre calculée à partir de l’image elle-même : le fichier n’en contenait aucune.",
+    "fromFile": "La fenêtre provient du fichier : c’est celle que le scanner jugeait adaptée à cette acquisition.",
+    "preset": {
+      "angio": "Angio",
+      "cerebro": "Cerveau",
+      "higado": "Foie",
+      "hueso": "Os",
+      "mediastino": "Médiastin",
+      "pulmon": "Poumon"
+    },
+    "title": "Fenêtre",
+    "width": "Largeur"
+  }
+}

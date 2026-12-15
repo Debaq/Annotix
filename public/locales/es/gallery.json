@@ -32,5 +32,9 @@
   "extractingPdf": "PDF {{current}}/{{total}}",
   "dropImages": "Soltar imágenes aquí",
   "dropHint": "imágenes para agregar al proyecto",
-  "dropNoProject": "Abre un proyecto primero"
+  "dropNoProject": "Abre un proyecto primero",
+  "expand": "Expandir galería (G)",
+  "hide": "Ocultar galería",
+  "show": "Mostrar galería (G)",
+  "toggleMode": "Compactar galería (G)"
 }

@@ -322,7 +322,11 @@
     "timeseriesCsv": "Zeitreihen-CSV",
     "timeseriesCsvDesc": "Eine CSV pro Reihe mit Label-Spalte pro Punkt, dazu annotations.csv und classes.csv",
     "timeseriesJson": "Zeitreihen-JSON",
-    "timeseriesJsonDesc": "Eine JSON pro Reihe mit Daten und Annotationen zusammen"
+    "timeseriesJsonDesc": "Eine JSON pro Reihe mit Daten und Annotationen zusammen",
+    "previewRasterized": "Gerasterte Vorschau",
+    "previewRasterizedDesc": "Bilder mit eingezeichneten Bounding Boxes/Polygonen (ohne Labels). Nützlich, um Annotationen visuell zu prüfen",
+    "previewRasterizedLabels": "Gerasterte Vorschau mit Labels",
+    "previewRasterizedLabelsDesc": "Bilder mit eingezeichneten Boxen und Klassennamen. Die ZIP-Datei enthält die Legende classes.txt"
   },
   "notAvailable": "Export ist für diesen Projekttyp nicht verfügbar",
   "preparing": "Export wird vorbereitet...",

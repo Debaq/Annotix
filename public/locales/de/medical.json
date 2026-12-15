@@ -1,0 +1,44 @@
+{
+  "import": {
+    "anyFile": "Alle Dateien",
+    "axial": "Axial",
+    "axis": "Schichtachse (NIfTI)",
+    "coronal": "Koronal",
+    "importing": "Import läuft…",
+    "pick": "Dateien auswählen",
+    "sagital": "Sagittal",
+    "start": "Importieren",
+    "threshold": "Mindestsignal pro Schicht",
+    "thresholdHint": "Schichten, die fast nur aus Luft bestehen, werden nicht übernommen: Es wären schwarze Bilder, die das Training als reinen Hintergrund zählt.",
+    "title": "DICOM / NIfTI importieren"
+  },
+  "report": {
+    "failed": "Dateien, die nicht gelesen werden konnten ({{count}})",
+    "files": "Gelesene Dateien",
+    "images": "Erstellte Bilder",
+    "kept": "Akquisitionsmetadaten beibehalten",
+    "notCovered": "Was diese De-Identifizierung NICHT abdeckt",
+    "privateRemoved": "Dazu {{count}} herstellerspezifische Tags, pauschal verworfen.",
+    "reduced": "Reduziert beibehalten: {{tags}} – das Alter wird in vollen Jahren angegeben, nicht als Geburtsdatum.",
+    "removed": "Entfernte Identifikatoren ({{count}})",
+    "skipped": "Übersprungene leere Schichten",
+    "subjects": "Subjekte (pseudonymisiert)",
+    "title": "Was übernommen und was entfernt wurde"
+  },
+  "window": {
+    "center": "Zentrum",
+    "changesImage": "Das Ändern des Fensters verändert das annotierte Bild, nicht nur dessen Darstellung. Eine unter einem Fenster gesetzte Markierung ergibt unter einem anderen möglicherweise keinen Sinn.",
+    "computed": "Fenster aus dem Bild selbst berechnet: Die Datei enthielt keines.",
+    "fromFile": "Das Fenster stammt aus der Datei: Es ist das, was der Scanner für diese Akquisition als richtig ansah.",
+    "preset": {
+      "angio": "Angio",
+      "cerebro": "Gehirn",
+      "higado": "Leber",
+      "hueso": "Knochen",
+      "mediastino": "Mediastinum",
+      "pulmon": "Lunge"
+    },
+    "title": "Fenster",
+    "width": "Breite"
+  }
+}

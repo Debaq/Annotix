@@ -14,5 +14,15 @@
   "brightness": "밝기",
   "contrast": "대비",
   "temperature": "색온도",
-  "sharpness": "선명도"
+  "sharpness": "선명도",
+  "claheLuma": "휘도",
+  "claheLumaTip": "휘도 기준으로 평탄화합니다 (색상 유지)",
+  "claheRgbTip": "R/G/B를 각각 독립적으로 평탄화합니다 (색 쏠림 보정 가능)",
+  "reclassified": "주석 {{n}}개를 “{{name}}”(으)로 변경했습니다",
+  "draftDiscarded": "이미지를 변경하여 완료되지 않은 그리기가 삭제되었습니다",
+  "readOnlyHint": "읽기 전용: 이 항목은 P2P 세션에서 사용자에게 할당되지 않았습니다",
+  "hintPointsDrawing": "클릭: 점 추가 · 점을 드래그하여 이동 · Backspace: 마지막 점 제거 · Enter: 저장 · Esc: 취소",
+  "hintPointsPaused": "그리기 일시 중지: 해당 도구로 돌아가면 계속할 수 있습니다 · Enter: 저장 · Esc: 취소",
+  "hintLandmarksEditing": "점을 드래그하여 이동 · 점을 우클릭하여 삭제 · Del: 주석 삭제",
+  "hintKeypointsEditing": "점을 드래그하여 이동 · 점을 우클릭하여 숨기거나 표시 · Del: 주석 삭제"
 }

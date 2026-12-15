@@ -44,5 +44,7 @@
     "noName": "Projektnamen eingeben",
     "noCanonical": "Mindestens eine kanonische Klasse erforderlich.",
     "pending": "Es gibt nicht zugewiesene Klassen. Weise sie zu oder verwirf sie explizit."
-  }
+  },
+  "dragHint": "ziehen",
+  "menu": "Menü"
 }

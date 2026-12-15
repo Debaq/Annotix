@@ -9,7 +9,9 @@
     "keyboardShortcuts": "キーボードショートカット",
     "browserAutomation": "ブラウザ自動化",
     "network": "ネットワーク",
-    "study": "スタディモード"
+    "study": "スタディモード",
+    "diagnostics": "診断",
+    "sam": "Segment Anything (SAM)"
   },
   "general": {
     "colorMode": "外観",
@@ -28,7 +30,10 @@
     "team": "チーム",
     "changelog": "変更履歴",
     "roleNicolas": "開発・ディレクション",
-    "roleFelipe": "2026年インターン、情報工学科、UACh"
+    "roleFelipe": "2026年インターン、情報工学科、UACh",
+    "currentBuild": "現在のバージョン",
+    "newCommit": "お使いのバージョンには含まれていません",
+    "newerAvailable": "新しいコミットが {{count}} 件あります"
   },
   "pythonEnv": {
     "systemPython": "システムPython",
@@ -91,7 +96,9 @@
     "backTo": "戻る",
     "prepareBackend": "バックエンドを準備",
     "filterByTask": "タスクでフィルター",
-    "allModels": "すべてのモデル"
+    "allModels": "すべてのモデル",
+    "scriptError": "スクリプトを生成できませんでした：{{error}}",
+    "scriptNote": "学習を実行するコードと同じコードが、例示用のパスで生成しています。"
   },
   "cloud": {
     "gcp": {
@@ -200,6 +207,24 @@
     "errors": {
       "sessionId": "セッションIDは3〜32文字で、英数字・ハイフン・アンダースコアのみ使用できます。",
       "condition": "条件は最大32文字です。"
+    }
+  },
+  "diagnostics": {
+    "autoScroll": "自動スクロール",
+    "clear": "クリア",
+    "copied": "ログをクリップボードにコピーしました",
+    "copy": "コピー",
+    "description": "アプリケーションのエラーと警告のログです。問題を報告する際はコピーして貼り付けてください。",
+    "empty": "（エントリなし）",
+    "logFiles": {
+      "copyPath": "パスをコピー",
+      "description": "永続的なアプリログです。Annotix が何も表示せずに終了したり、バックグラウンドで失敗したりした場合に役立ちます。",
+      "noFiles": "（まだファイルなし）",
+      "openFolder": "フォルダを開く",
+      "path": "パス",
+      "pathCopied": "パスをコピーしました",
+      "title": "ログファイル",
+      "totalLabel": "合計"
     }
   }
 }

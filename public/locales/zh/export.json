@@ -322,7 +322,11 @@
     "timeseriesCsv": "时间序列 CSV",
     "timeseriesCsvDesc": "每条序列一个 CSV，含逐点标签列，另附 annotations.csv 与 classes.csv",
     "timeseriesJson": "时间序列 JSON",
-    "timeseriesJsonDesc": "每条序列一个 JSON，数据与标注放在一起"
+    "timeseriesJsonDesc": "每条序列一个 JSON，数据与标注放在一起",
+    "previewRasterized": "栅格化预览",
+    "previewRasterizedDesc": "叠绘了边界框/多边形的图像（无标签）。便于直观检查标注",
+    "previewRasterizedLabels": "带标签的栅格化预览",
+    "previewRasterizedLabelsDesc": "叠绘了边界框和类别名称的图像。ZIP 包含 classes.txt 图例"
   },
   "notAvailable": "此项目类型不支持导出",
   "preparing": "准备导出...",

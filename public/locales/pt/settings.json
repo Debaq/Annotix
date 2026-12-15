@@ -9,7 +9,9 @@
     "keyboardShortcuts": "Atalhos de Teclado",
     "browserAutomation": "Automação do Navegador",
     "network": "Rede",
-    "study": "Modo estudo"
+    "study": "Modo estudo",
+    "diagnostics": "Diagnóstico",
+    "sam": "Segment Anything (SAM)"
   },
   "general": {
     "colorMode": "Aparência",
@@ -94,7 +96,9 @@
     "backTo": "Voltar para",
     "prepareBackend": "Preparar backend",
     "filterByTask": "Filtrar por tarefa",
-    "allModels": "Todos os modelos"
+    "allModels": "Todos os modelos",
+    "scriptError": "Não foi possível gerar o script: {{error}}",
+    "scriptNote": "Gerado pelo mesmo código que executa o treinamento, com caminhos de exemplo."
   },
   "cloud": {
     "gcp": {
@@ -154,5 +158,73 @@
       "sessionId": "O ID de sessão deve ter entre 3 e 32 caracteres, apenas letras, números, hífen e sublinhado.",
       "condition": "A condição aceita no máximo 32 caracteres."
     }
+  },
+  "automation": {
+    "advanced": {
+      "description": "Ajuste com precisão os tempos limite, as novas tentativas e as configurações da janela do navegador.",
+      "llmResponseTimeout": "Tempo limite de resposta do LLM",
+      "maxRetries": "Máximo de tentativas",
+      "restoreDefaults": "Restaurar padrões",
+      "seconds": "segundos",
+      "stepTimeout": "Tempo limite por etapa",
+      "title": "Configuração avançada",
+      "userActionTimeout": "Tempo limite de ação do usuário",
+      "userDataDir": "Diretório de dados do usuário",
+      "userDataDirPlaceholder": "Padrão (gerenciado automaticamente)",
+      "windowSize": "Tamanho da janela"
+    },
+    "browsers": {
+      "description": "Detecte e selecione um navegador baseado em Chromium para as tarefas de automação.",
+      "detect": "Detectar navegadores",
+      "detecting": "Detectando...",
+      "preferred": "Preferido",
+      "testLaunch": "Testar inicialização",
+      "testing": "Testando...",
+      "title": "Detecção de navegadores"
+    },
+    "provider": {
+      "colab_free": "Google Colab (gratuito)",
+      "deepseek": "DeepSeek",
+      "description": "Escolha o assistente LLM padrão para consultas de IA pelo navegador.",
+      "huggingchat": "HuggingChat",
+      "kimi": "Kimi (Moonshot)",
+      "llmLabel": "Assistentes LLM",
+      "qwen": "Qwen Chat",
+      "title": "Assistente LLM padrão",
+      "trainingLabel": "Treinamento"
+    },
+    "saveError": "Erro ao salvar",
+    "saved": "Salvo",
+    "selectors": {
+      "description": "Edite os arquivos de seletores TOML de cada provedor. Eles definem como a automação interage com cada site.",
+      "restore": "Restaurar",
+      "title": "Editor de seletores CSS"
+    }
+  },
+  "diagnostics": {
+    "autoScroll": "Rolagem automática",
+    "clear": "Limpar",
+    "copied": "Log copiado para a área de transferência",
+    "copy": "Copiar",
+    "description": "Registro de erros e avisos do aplicativo. Copie e cole ao relatar um problema.",
+    "empty": "(sem entradas)",
+    "logFiles": {
+      "copyPath": "Copiar caminho",
+      "description": "Logs persistentes do aplicativo. Úteis se o Annotix fechar silenciosamente ou falhar em segundo plano.",
+      "noFiles": "(ainda sem arquivos)",
+      "openFolder": "Abrir pasta",
+      "path": "Caminho",
+      "pathCopied": "Caminho copiado",
+      "title": "Arquivos de log",
+      "totalLabel": "Total"
+    }
+  },
+  "shortcuts": {
+    "conflict": "Esta tecla já está atribuída a \"{{name}}\".",
+    "customize": "Personalizar atalhos",
+    "description": "Clique no selo de uma tecla para reatribuí-la. Pressione Escape para cancelar.",
+    "pressKey": "Pressione uma tecla...",
+    "resetAll": "Redefinir tudo",
+    "resetOne": "Redefinir para o padrão"
   }
 }

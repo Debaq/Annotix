@@ -5,5 +5,9 @@
   "created": "Poligono creato",
   "cancelled": "Disegno annullato",
   "cannotDeletePoint": "Impossibile eliminare il punto. Sono richiesti minimo {min} punti.",
-  "pointDeleted": "Punto eliminato"
+  "pointDeleted": "Punto eliminato",
+  "hintDrawing": "Clic: aggiungi punto · Trascina un punto per spostarlo · Clic destro su un punto o Backspace: rimuoverlo · Invio, doppio clic o clic sul primo punto: chiudi · Esc: annulla",
+  "hintEditing": "Trascina un punto per spostarlo · Clic su un punto intermedio per aggiungerne uno · Clic destro o doppio clic su un punto per eliminarlo · Canc: elimina il poligono",
+  "hintIdle": "Clic per iniziare un poligono · Clic su un poligono esistente per modificarne i punti · Ctrl + clic: iniziare sopra un’altra annotazione",
+  "hintPaused": "Poligono in pausa: torna allo strumento poligono per continuare · Invio: chiudi · Esc: annulla"
 }

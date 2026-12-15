@@ -44,5 +44,7 @@
     "noName": "Inserisci un nome per il progetto",
     "noCanonical": "Deve esserci almeno una classe canonica.",
     "pending": "Ci sono classi non assegnate. Assegnale a una canonica o scartale esplicitamente."
-  }
+  },
+  "dragHint": "trascina",
+  "menu": "Menu"
 }

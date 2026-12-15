@@ -5,5 +5,9 @@
   "created": "Polígono criado",
   "cancelled": "Desenho cancelado",
   "cannotDeletePoint": "Não é possível excluir ponto. São necessários no mínimo {min} pontos.",
-  "pointDeleted": "Ponto excluído"
+  "pointDeleted": "Ponto excluído",
+  "hintDrawing": "Clique: adicionar ponto · Arraste um ponto para movê-lo · Clique direito num ponto ou Backspace: removê-lo · Enter, duplo clique ou clique no primeiro ponto: fechar · Esc: cancelar",
+  "hintEditing": "Arraste um ponto para movê-lo · Clique num ponto intermédio para adicionar um · Clique direito ou duplo clique num ponto para eliminá-lo · Del: apagar o polígono",
+  "hintIdle": "Clique para iniciar um polígono · Clique num polígono existente para editar os seus pontos · Ctrl + clique: iniciar por cima de outra anotação",
+  "hintPaused": "Polígono em pausa: volte à ferramenta de polígono para continuar · Enter: fechar · Esc: cancelar"
 }

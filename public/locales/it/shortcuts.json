@@ -209,5 +209,8 @@
     "videoPropagate": {
       "name": "Copia il box sul frame successivo"
     }
-  }
+  },
+  "navigateImages": "Naviga tra le immagini",
+  "save": "Salva",
+  "selectClass": "Seleziona classe"
 }

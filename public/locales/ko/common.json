@@ -52,5 +52,17 @@
   "updateDismiss": "닫기",
   "loadingProject": "프로젝트 로딩 중...",
   "expand": "펼치기",
-  "collapse": "접기"
+  "collapse": "접기",
+  "boundingBox": "바운딩 박스",
+  "classification": "분류",
+  "error": "오류",
+  "instanceSegmentation": "인스턴스 세그멘테이션",
+  "keypoints": "키포인트",
+  "landmarks": "랜드마크",
+  "moveDown": "아래로 이동",
+  "moveUp": "위로 이동",
+  "obb": "회전 박스",
+  "polygon": "폴리곤",
+  "refresh": "새로고침",
+  "segmentation": "세그멘테이션"
 }

@@ -14,5 +14,15 @@
   "brightness": "Brillo",
   "contrast": "Contraste",
   "temperature": "Temperatura",
-  "sharpness": "Nitidez"
+  "sharpness": "Nitidez",
+  "claheLuma": "Luma",
+  "claheLumaTip": "Ecualiza por luminancia (preserva el color)",
+  "claheRgbTip": "Ecualiza R/G/B por separado (puede corregir dominantes de color)",
+  "reclassified": "{{n}} anotación(es) cambiadas a «{{name}}»",
+  "draftDiscarded": "Se descartó el dibujo sin cerrar al cambiar de imagen",
+  "readOnlyHint": "Solo lectura: este elemento no está asignado a ti en la sesión P2P",
+  "hintPointsDrawing": "Clic: añadir punto · Arrastra un punto para moverlo · Retroceso: quitar el último · Enter: guardar · Esc: cancelar",
+  "hintPointsPaused": "Dibujo en pausa: vuelve a su herramienta para seguir · Enter: guardar · Esc: cancelar",
+  "hintLandmarksEditing": "Arrastra un punto para moverlo · Clic derecho en un punto para eliminarlo · Supr: borrar la anotación",
+  "hintKeypointsEditing": "Arrastra un punto para moverlo · Clic derecho en un punto para ocultarlo o mostrarlo · Supr: borrar la anotación"
 }

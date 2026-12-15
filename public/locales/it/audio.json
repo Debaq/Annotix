@@ -138,5 +138,6 @@
     "exportLjspeech": "Esporta LJSpeech",
     "exportLjspeechDesc": "Esporta dataset in formato LJSpeech (wavs/ + metadata.csv)",
     "exporting": "Esportazione..."
-  }
+  },
+  "autoplay": "Riproduzione automatica"
 }

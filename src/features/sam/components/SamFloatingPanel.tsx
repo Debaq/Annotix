@@ -144,7 +144,7 @@ export function SamFloatingPanel({ projectId, imageId, annotations }: Props) {
         <button
           className="rounded p-1 hover:bg-muted"
           onClick={() => setSamAssistActive(false)}
-          aria-label="close"
+          aria-label={t('common.close')}
         >
           <X className="h-4 w-4" />
         </button>

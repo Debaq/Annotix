@@ -125,5 +125,24 @@
     "done": "Concluído",
     "elapsed": "Decorrido",
     "errors": "erros"
+  },
+  "error": {
+    "invalidModelFile": "Arquivo de modelo inválido (.{{ext}}). Use .pt, .onnx ou .zip."
+  },
+  "preprocess": {
+    "channel": "Canal",
+    "clahe": "CLAHE",
+    "fundusCrop": "Recorte do fundo de olho (círculo)",
+    "hint": "Deve coincidir com o pré-processamento usado no treinamento; caso contrário, o desempenho piora.",
+    "onnxWarn": "Os modelos ONNX ainda não suportam pré-processamento nativo. Ele será ignorado.",
+    "reset": "Redefinir",
+    "title": "Pré-processamento"
+  },
+  "ptDetectFailedDesc": "Python/ultralytics não está pronto. Vá em Configurações para instalar o ambiente ou edite as classes manualmente no painel.",
+  "ptDetectFailedTitle": "Modelo salvo sem classes detectadas",
+  "toast": {
+    "detections": "Inferência: {{n}} detecções ({{time}} ms)",
+    "error": "Erro de inferência: {{error}}",
+    "noDetections": "Inferência: 0 detecções ({{time}} ms). Verifique as classes e o limiar de confiança."
   }
 }

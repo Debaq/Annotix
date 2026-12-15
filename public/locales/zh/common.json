@@ -52,5 +52,17 @@
   "updateDismiss": "关闭",
   "loadingProject": "正在加载项目...",
   "expand": "展开",
-  "collapse": "折叠"
+  "collapse": "折叠",
+  "boundingBox": "边界框",
+  "classification": "分类",
+  "error": "错误",
+  "instanceSegmentation": "实例分割",
+  "keypoints": "关键点",
+  "landmarks": "标志点",
+  "moveDown": "下移",
+  "moveUp": "上移",
+  "obb": "旋转框",
+  "polygon": "多边形",
+  "refresh": "刷新",
+  "segmentation": "分割"
 }

@@ -1,0 +1,51 @@
+{
+  "agreement": "Concordance inter-évaluateurs",
+  "auditBroken": "ROMPUE : le journal a été altéré ou une écriture a été perdue",
+  "auditChain": "Chaîne d’audit",
+  "auditValid": "intacte, {{count}} événements",
+  "augmentation": "Augmentation",
+  "augmentationValue": "{{generated}} variantes à partir de {{from}} images ({{total}} en entraînement)",
+  "augmentationWhat": "Transformations",
+  "ciGroups": "{{n}} échantillons dans {{groups}} groupes",
+  "datasetHash": "Hash de composition",
+  "declared": "déclaré",
+  "evidenceLevel": "Niveau de preuve",
+  "level": {
+    "declarativo": "Déclaratif",
+    "reproducible": "Reproductible",
+    "trazable": "Traçable",
+    "verificable": "Vérifiable"
+  },
+  "levelDesc": {
+    "declarativo": "Il y a un modèle et presque rien d’autre. Convient pour essayer une idée, pas pour décider quoi que ce soit au sujet de quelqu’un.",
+    "reproducible": "En plus, la répartition est déclarée et la population comporte des sujets : l’expérience peut être répétée et il n’y a pas de fuite entre les partitions.",
+    "trazable": "Il a été mesuré sur des données que le modèle n’avait pas vues, et l’origine des étiquettes est connue.",
+    "verificable": "En plus, le corpus a été lu plus d’une fois : on sait quelle part de l’étiquette relève du critère et quelle part de la personne qui l’applique."
+  },
+  "limitations": "Ce que ce modèle ne peut pas affirmer",
+  "modelHash": "Hash du modèle",
+  "protocol": {
+    "exclusion": "Critères d’exclusion",
+    "exclusionHint": "Qui a été écarté, et pourquoi.",
+    "inclusion": "Critères d’inclusion",
+    "inclusionHint": "Qui a été inclus : population, période, circuit d’adressage…",
+    "intendedUse": "Usage prévu",
+    "intendedUseHint": "À quoi le modèle est destiné. Un modèle entraîné pour le dépistage et utilisé pour le diagnostic n’est pas mal entraîné : il est mal utilisé.",
+    "intro": "Déclaré une seule fois ; le contrat du modèle le reprend. Ce qui reste vide n’est pas inventé : cela apparaît comme une limite du contrat.",
+    "modality": "Modalité et acquisition",
+    "modalityHint": "Équipement, protocole, résolution.",
+    "population": "Population et source",
+    "populationHint": "D’où viennent les échantillons : un site, plusieurs, quelle population.",
+    "title": "Protocole de l’étude"
+  },
+  "provenance": "Provenance",
+  "provenanceValue": "{{total}} étiquettes · {{unknown}} inconnues · {{rejected}} rejetées",
+  "seed": "Graine",
+  "splitUnit": "Unité de répartition",
+  "testMetrics": "Métriques de test avec intervalle à 95 %",
+  "title": "Contrat du modèle",
+  "write": "Émettre le contrat",
+  "writeFailed": "Impossible d’écrire le contrat",
+  "writing": "Écriture en cours…",
+  "written": "Contrat écrit à côté du modèle"
+}

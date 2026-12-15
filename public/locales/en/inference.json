@@ -127,5 +127,22 @@
     "done": "Completed",
     "elapsed": "Elapsed",
     "errors": "errors"
+  },
+  "error": {
+    "invalidModelFile": "Invalid model file (.{{ext}}). Use .pt, .onnx or .zip."
+  },
+  "preprocess": {
+    "channel": "Channel",
+    "clahe": "CLAHE",
+    "fundusCrop": "Fundus crop (circle)",
+    "hint": "Must match the preprocessing used in training; otherwise performance degrades.",
+    "onnxWarn": "ONNX models do not support native preprocessing yet. It will be ignored.",
+    "reset": "Reset",
+    "title": "Preprocessing"
+  },
+  "toast": {
+    "detections": "Inference: {{n}} detections ({{time}} ms)",
+    "noDetections": "Inference: 0 detections ({{time}} ms). Check the classes and the confidence threshold.",
+    "error": "Inference error: {{error}}"
   }
 }

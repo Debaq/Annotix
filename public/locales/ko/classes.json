@@ -25,5 +25,10 @@
   "updated": "업데이트됨",
   "description": "이 프로젝트에 사용할 카테고리를 추가, 편집 또는 삭제합니다.",
   "save": "변경사항 저장",
-  "cancel": "취소"
+  "cancel": "취소",
+  "descriptionHelp": "이 클래스를 어노테이션할 때의 메모나 기준.",
+  "descriptionPlaceholder": "이 클래스를 설명하세요…",
+  "editDescription": "설명",
+  "moveDown": "아래로 이동",
+  "moveUp": "위로 이동"
 }

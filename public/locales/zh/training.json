@@ -394,6 +394,62 @@
       "neutral": {
         "pro": "No clear signals yet. Keep training.",
         "fun": "All calm for now 🧘 carrying on."
+      },
+      "boxDominates": {
+        "fun": "box 吃掉了 cls（{{ratio}}×）。调高 cls 权重。",
+        "pro": "在最近的窗口内，box_loss 平均为 cls_loss 的 {{ratio}}×。训练过度聚焦于框的定位，而很少关注分类。如果分类与检测同等重要，请在损失配置中提高“cls”权重。"
+      },
+      "clsDominates": {
+        "fun": "cls 占主导（{{ratio}}×）。检查类别平衡。",
+        "pro": "cls_loss 平均为 box_loss 的 {{ratio}}×。模型分类良好但定位较差，或者存在严重的类别不平衡。请检查类别分布，并考虑提高“box”权重。"
+      },
+      "converged": {
+        "fun": "到顶了（{{metric}} {{value}}%）。导出吧 🎯",
+        "pro": "已收敛：{{metric}} = {{value}}% 已连续数轮保持稳定。模型已从该调度中榨取了全部潜力。再增加轮次也无济于事；请导出并验证。"
+      },
+      "deadModel": {
+        "fun": "模型趴下了 💀（{{metric}} {{value}}%）。检查基础设置。",
+        "pro": "在 {{epochs}} 轮之后，{{metric}} = {{value}}%，模型没有在学习。这不是调参问题——请检查基础项：标签格式是否正确、是否设置 pretrained=True、学习率是否合理，以及数据集是否确实包含你想检测的内容。"
+      },
+      "dflHigh": {
+        "fun": "框不精确。调高 dfl。",
+        "pro": "dfl_loss 相对 box_loss 偏高，意味着框坐标分布没有收敛：框不精确。请提高“dfl”权重，或改善标注质量与一致性。"
+      },
+      "earlyStop": {
+        "fun": "{{epochs}} 轮没有新纪录。停下来也合理 🛑",
+        "pro": "最佳值在 {{epochs}} 轮内未被超越。不能保证之后不会改善（学习率调度可能让模型重新活跃），但从统计上看，投入产出比正在衰减——如果计算时间重要，停止并保留最佳结果是合理的。"
+      },
+      "lrDecayed": {
+        "fun": "学习率接近零。没劲儿改进了。",
+        "pro": "当前学习率与峰值相比极小：调度器已用尽衰减范围。此阶段模型几乎不再变化。如果近期没有改善，不重新开始一个新周期就不会有改善。"
+      },
+      "lrTooHigh": {
+        "fun": "损失在跳（CV {{cv}}%）。学习率太高，降一降。",
+        "pro": "train_loss 振荡，变异系数为 {{cv}}%，符号多次变化，无法下降。这是学习率过高的典型表现：步长越过了最小值。可尝试将 lr0 减半，或启用 cos_lr 以实现平滑衰减。"
+      },
+      "lrTooLow": {
+        "fun": "龟速 🐢 调高学习率。",
+        "pro": "经过若干轮后，指标几乎不动，损失下降非常缓慢。可能原因：lr0 太小，或模型能力不足以胜任该任务。将 lr0 提高 2–3 倍，尝试更大的模型，或检查 pretrained=True。"
+      },
+      "noisy": {
+        "fun": "损失在抖（CV {{cv}}%）。加大批大小。",
+        "pro": "train_loss 在下降，但噪声很大（CV={{cv}}%）。常见于小批量或数据高度异质的情形：每个批次给出不同的信号。增大批大小、启用 AMP 或提高 nbs 可使训练更稳定。"
+      },
+      "overfitSevere": {
+        "fun": "严重过拟合 🚨 差距 {{gap}} 且在扩大。回退到最佳。",
+        "pro": "持续的严重过拟合：val_loss − train_loss 的差距已增至 {{gap}}，并在数轮中持续扩大。模型已不再泛化。请恢复之前最佳的检查点，并以更强的正则化（weight_decay、dropout、数据增强）或更多数据重新启动。"
+      },
+      "plateauLow": {
+        "fun": "卡在 {{value}}% 😬 检查数据集。",
+        "pro": "卡在 {{value}}%，这个水平偏低，不宜就此止步。典型原因：数据集太小或不平衡、标签有噪声，或模型不足以应对问题的复杂度。调整超参数之前，请先检查数据。"
+      },
+      "regression": {
+        "fun": "退步有一阵了：{{metric}} {{best}}→{{now}}，历时 {{epochs}} 轮 📉",
+        "pro": "{{metric}} 在连续 {{epochs}} 轮中从 {{best}} 降至 {{now}}。这已不是偶发噪声：模型在持续变差。值得与最佳检查点比较；如果调度没有恢复机制，应停止并回退到最佳。"
+      },
+      "warmupPhase": {
+        "fun": "预热中 🔥 稍等，还在升温",
+        "pro": "预热阶段进行中：学习率仍在从较低值向 lr0 上升。这一阶段的指标尚不能反映真实的训练行为——请等待学习率稳定。"
       }
     }
   },
@@ -413,7 +469,15 @@
     "exportModel": "导出模型",
     "newTraining": "开始新训练",
     "exportReport": "导出 PDF 报告",
-    "generatingReport": "正在生成报告..."
+    "generatingReport": "正在生成报告...",
+    "downloadBest": "下载 best.pt",
+    "downloadError": "保存模型失败",
+    "downloadExported": "下载",
+    "downloadLast": "下载 last.pt",
+    "downloadOk": "模型已保存到 {{path}}",
+    "reportError": "报告生成失败",
+    "reportOk": "报告已保存：{{path}}",
+    "reportPartial": "报告已生成，但有警告"
   },
   "fineTune": "微调",
   "fineTuneFrom": "微调自: {{source}}",
@@ -486,5 +550,569 @@
     "selectNone": "全不选",
     "noneSelected": "至少选择一个类别进行训练。",
     "summary": "已选 {{selected}}/{{total}} 个类别。未选的类别会被丢弃：其标注不会进入数据集。"
+  },
+  "augmentationPlan": {
+    "balance": "变体的分配方式",
+    "balanceDesc": {
+      "balance": "稀有类别生成更多变体，以接近多数类。把只有两个样本的类别成倍扩增并不会产生新病例：只会产生两个被反复看到的病例，模型会把它们记住。",
+      "manual": "由你为每个类别设置倍数。",
+      "uniform": "每张图像生成相同数量的变体。"
+    },
+    "balanceMode": {
+      "balance": "平衡各类别",
+      "manual": "按类别设置倍数",
+      "uniform": "所有类别使用相同倍数"
+    },
+    "emptyKeepRatio": "保留比例",
+    "emptyTile": {
+      "discard": "丢弃",
+      "keep_all": "全部保留",
+      "keep_fraction": "保留一部分"
+    },
+    "emptyTiles": "无标注的图块",
+    "enable": "对语料进行增强",
+    "enableDesc": "仅限训练集。验证集和测试集绝不会被增强：在自己变形过的图像上做测量，并不能衡量模型在新数据上的表现。",
+    "factor": "每张图像的变体数",
+    "intro": "训练前如何增强语料。它在准备数据集时就物化，而不是在训练循环内进行：你会失去每个轮次的变化，但换来可以打开检查的图像、相同种子下相同的输出，以及对全部十七个后端的覆盖。",
+    "lateralTag": "左右侧性",
+    "lateralWarning": "此语料为 {{modality}}，其中左右具有诊断意义：使用水平翻转时模型无法学习左右侧性。这不是文档上的疏漏，而是训练错误。",
+    "maxFactor": "每类上限",
+    "minVisibility": "最小可见度",
+    "minVisibilityDesc": "裁剪后标注必须保留多少才会被保留。只保留病灶的 5 % 会让模型误以为这个片段就是整个病灶。",
+    "needsColor": "对此模态无效：它是单色的，既没有色相也没有饱和度。",
+    "noTransforms": "此变体最终没有应用任何变换。",
+    "off": "关闭",
+    "overlap": "重叠（占图块边长的比例）",
+    "param": {
+      "amount": "数量",
+      "angle": "角度",
+      "area": "面积",
+      "brightness": "亮度",
+      "center": "中心",
+      "contrast": "对比度",
+      "degrees": "度数",
+      "factor": "系数",
+      "kernel": "核大小",
+      "ratio": "比例",
+      "scale": "缩放",
+      "sigma": "sigma",
+      "x": "x（比例）",
+      "xDegrees": "X 方向度数",
+      "y": "y（比例）",
+      "yDegrees": "Y 方向度数"
+    },
+    "preview": "显示一个变体",
+    "previewDesc": "由准备数据集的同一段代码以相同种子生成：你看到的就是训练将得到的。",
+    "previewDropped": "有 {{n}} 个标注落在画面之外或低于最小可见度。",
+    "previewTiles": "这张图像将产生 {{n}} 个图块。",
+    "previewing": "生成中…",
+    "rowsCols": "行 × 列",
+    "summaryOn": "×{{factor}} · {{n}} 种变换",
+    "tf": {
+      "brightness_contrast": "亮度和对比度",
+      "flip_h": "水平翻转",
+      "flip_v": "垂直翻转",
+      "gaussian_blur": "高斯模糊",
+      "gaussian_noise": "高斯噪声",
+      "grayscale": "灰度",
+      "hue": "色相",
+      "motion_blur": "运动模糊",
+      "random_erasing": "随机擦除",
+      "rotate": "旋转",
+      "saturation": "饱和度",
+      "sharpen": "锐化",
+      "shear": "错切",
+      "translate": "平移",
+      "zoom": "缩放"
+    },
+    "tiling": "切分为图块",
+    "tilingDesc": "适用于含小目标的大图像：把 4000 px 的玻片缩放到 640，会让 30 像素的有丝分裂变成 5 像素。",
+    "tilingInference": "基于图块训练的模型必须在图块上应用，并将预测结果重新拼合。应用程序目前尚不支持。",
+    "title": "数据增强",
+    "transforms": "变换",
+    "zoomCenter": {
+      "aleatorio": "随机",
+      "central": "居中"
+    }
+  },
+  "biomed": {
+    "anatomical": "不翻转、不大幅旋转：解剖方位是信息，不是噪声。",
+    "applied": "已应用 {{name}}，并采用其推荐的划分",
+    "apply": "应用",
+    "domain": "项目领域",
+    "domainHint": "领域决定提供哪些模型和预设。通用项目完全不会看到临床术语。",
+    "domain_biomedical": "生物医学",
+    "domain_general": "通用",
+    "freeOrientation": "可自由翻转和旋转：在此模态下方向是任意的。",
+    "modalities": "模态：{{list}}",
+    "noneForTask": "此项目类型暂无生物医学预设。",
+    "preset": {
+      "bio_lesion_detect": "病灶检测",
+      "bio_microscopy_seg": "显微镜分割",
+      "bio_pathology_tiles": "组织病理图块",
+      "bio_radiology_transfer": "小数据迁移（放射学）",
+      "bio_unet_seg": "生物医学分割 (U-Net)",
+      "bio_xray_classify": "胸部 X 光"
+    }
+  },
+  "families": {
+    "axes": {
+      "access": {
+        "gated": "需要接受条款",
+        "non_commercial": "非商业",
+        "open": "开放"
+      },
+      "domain": {
+        "biomedical": "生物医学",
+        "general": "通用"
+      },
+      "modality": {
+        "any": "任意图像",
+        "ct": "CT",
+        "ecg": "心电图",
+        "eeg": "脑电图",
+        "fundus": "眼底",
+        "microscopy": "显微镜",
+        "mri": "MRI",
+        "oct": "OCT",
+        "series": "时间序列",
+        "tabular": "表格",
+        "ultrasound": "超声",
+        "wsi": "全切片 (WSI)",
+        "xray": "X 光"
+      },
+      "speed": {
+        "fast": "快",
+        "medium": "中",
+        "slow": "慢"
+      },
+      "vram": {
+        "4to8gb": "4–8 GB",
+        "8to16gb": "8–16 GB",
+        "gt16gb": "超过 16 GB",
+        "le4gb": "最多 4 GB"
+      }
+    },
+    "filters": {
+      "clear": "清除筛选",
+      "domain": "领域",
+      "fitsIn": "适配显存",
+      "noneMatch": "此后端中没有符合筛选条件的模型。",
+      "onlyOpen": "仅限开放许可"
+    },
+    "items": {
+      "hf_classification": {
+        "beit": {
+          "avoid": "GPU 性能一般时：它是此后端中最慢的。",
+          "use": "强大的自监督预训练，适合图像多而标签少的情况。"
+        },
+        "convnext": {
+          "avoid": "语料极小时：ResNet 更好。",
+          "use": "值得推荐的折中方案：具备 Transformer 的精度，数据需求与 CNN 相当。"
+        },
+        "deit": {
+          "avoid": "已有大量数据时：ViT 或 Swin 能达到更高水平。",
+          "use": "蒸馏版 ViT：方案相同，所需数据更少。"
+        },
+        "radiography": {
+          "avoid": "其他模态以及任何直接临床用途：作者声明它不适用于临床实践。",
+          "use": "胸部 X 光，尤其是标签很少时：在 882,775 张真实胶片上预训练，而这恰恰是 ImageNet 骨干网络的短板。"
+        },
+        "swin": {
+          "avoid": "语料较小或显存较少时。",
+          "use": "精度上限高，且对尺度变化稳健。"
+        },
+        "vit": {
+          "avoid": "只有几百张图像时：预训练 CNN 表现更好。",
+          "use": "使用 ImageNet-21k 权重的 Transformer 分类；日后通向生物医学骨干网络的路径。"
+        }
+      },
+      "hf_detection": {
+        "conditional-detr": {
+          "avoid": "语料非常小时：任何 DETR 都会表现不佳。",
+          "use": "方案不变，收敛比原始 DETR 更快。"
+        },
+        "deformable-detr": {
+          "avoid": "如果 YOLO 已能解决问题：训练成本仍然高出许多。",
+          "use": "想用 DETR 又不想忍受其缓慢收敛时；对小目标也更好。"
+        },
+        "detr": {
+          "avoid": "数据少的实际项目：它收敛所需的图像和轮次最多。",
+          "use": "Transformer 检测的概念性基准，可作为可与文献对比的基线。"
+        }
+      },
+      "hf_instance": {
+        "mask2former": {
+          "avoid": "显存较少时：它以批大小 1 训练，仍然吃紧。",
+          "use": "在配备大显存 GPU 时，对重叠实例有顶级质量。"
+        },
+        "maskformer": {
+          "avoid": "如果每个目标一个多边形就够了：YOLO-seg 训练快得多。",
+          "use": "目标重叠、仅用边界框不够时，基于掩码的实例分割。"
+        }
+      },
+      "hf_pose": {
+        "convnext": {
+          "avoid": "项目较小或机器配置一般时：ResNet 成本更低，差别不大。",
+          "use": "保持自上而下方案的同时比 ResNet 更精确。"
+        },
+        "hrnet": {
+          "avoid": "需要最高 CPU 速度时。",
+          "use": "专为姿态设计的架构：全程保持高分辨率，是关键点的参考标准。"
+        },
+        "resnet": {
+          "avoid": "需要在画面中的小型身体上获得非常精确的关节时。",
+          "use": "默认姿态骨干网络：快速、稳定，足以应对大多数骨架。"
+        }
+      },
+      "hf_segmentation": {
+        "beit": {
+          "avoid": "几乎只要没有大显存 GPU 就不要用：它是此后端中最重的。",
+          "use": "以精度上限为先、硬件不受限制时。"
+        },
+        "dpt": {
+          "avoid": "注重精细边缘或速度时。",
+          "use": "宽广场景中全局一致的掩码。"
+        },
+        "mask2former": {
+          "avoid": "显存不足 8 GB 或只有几百张图像时。",
+          "use": "有 GPU 时此后端中最精确的选项：比 MaskFormer 明显更进一步。"
+        },
+        "maskformer": {
+          "avoid": "只需要普通语义分割时：SegFormer 用更少的成本做同样的事。",
+          "use": "想用统一的掩码形式同时做语义分割和实例分割时。"
+        },
+        "mobilevit": {
+          "avoid": "追求最佳精度时：它是以精度换取体积。",
+          "use": "在 CPU 或一般硬件上做分割，又不至于结果差到无用。"
+        },
+        "segformer": {
+          "avoid": "语料较小时：Transformer 需要的数据比 U-Net 更多。",
+          "use": "现代语义分割，成本与精度平衡良好，并提供现成的 ADE20K 权重。"
+        },
+        "upernet": {
+          "avoid": "类别很少的项目：成本不划算。",
+          "use": "类别众多、受益于统一多尺度解码器的场景。"
+        }
+      },
+      "pyod": {
+        "autoencoder": {
+          "avoid": "数据很少时：统计方法花费更少，效果更好。",
+          "use": "结构化异常，前提是有足够的正常数据来学习什么是正常。"
+        },
+        "ensemble": {
+          "avoid": "需要准确解释为何标记某项时。",
+          "use": "稳健的默认选择：综合多种判据，对脏数据也很耐受。"
+        },
+        "proximity": {
+          "avoid": "数据量大时：成本随规模快速增长。",
+          "use": "由邻域定义的异常：当“远离其他所有点”正是异常所在时很有用。"
+        },
+        "statistical": {
+          "avoid": "异常是复杂模式而非极端值时。",
+          "use": "无需重度训练的异常检测：快速、可解释，适合作为第一轮筛查。"
+        }
+      },
+      "pypots": {
+        "gan": {
+          "avoid": "追求稳定性时：它是此后端中最难训练的。",
+          "use": "能保持信号分布而不只是均值的插补。"
+        },
+        "rnn": {
+          "avoid": "缺口较长时：Transformer 能更好地利用远处的上下文。",
+          "use": "缺口较短且局部顺序起主导作用时的序列插补。"
+        },
+        "transformer": {
+          "avoid": "缺口很小时：普通插值就够了，无需训练。",
+          "use": "利用整个序列及其他变量的上下文来插补缺口。"
+        }
+      },
+      "pytorch_forecasting": {
+        "deepar": {
+          "avoid": "只需要中心点时：N-HiTS 成本更低。",
+          "use": "想要预测区间而不只是单点值时。"
+        },
+        "nbeats": {
+          "avoid": "有重要的外部协变量时：它不会使用它们。",
+          "use": "强大的单变量预测，无需特征工程。"
+        },
+        "nhits": {
+          "avoid": "需要 N-BEATS 的可解释分解时。",
+          "use": "更高效的 N-BEATS，在长预测期上更好。"
+        },
+        "tft": {
+          "avoid": "简单的短序列：它是此后端中最昂贵的，收益却很小。",
+          "use": "含多个协变量的预测，且还需要知道是什么驱动了结果时。"
+        }
+      },
+      "rf_detr": {
+        "rfdetr": {
+          "avoid": "需要任意分辨率时：它要求 32 的倍数，且不低于 320 px。",
+          "use": "现代的精度/速度平衡良好，采用适合闭源产品的 Apache-2.0 许可证。"
+        }
+      },
+      "rt_detr": {
+        "rtdetr": {
+          "avoid": "图像少或 GPU 小时：它比 YOLO 收敛更慢，需要更多显存。",
+          "use": "想要 Transformer 精度、又不要 YOLO 的 NMS，且 GPU 资源充裕时。"
+        },
+        "rtdetrv2": {
+          "avoid": "语料较小时：它仍是 DETR，所需数据比 YOLO 多。",
+          "use": "改进版 RT-DETR，可选尺寸更多；S 变体可用于 RT-DETR-L 放不下的场合。"
+        }
+      },
+      "sklearn": {
+        "boosting": {
+          "avoid": "行数极少，或需要极易解释的模型时。",
+          "use": "表格数据的首选：实践中取胜的是 XGBoost 和 LightGBM。"
+        },
+        "ensemble": {
+          "avoid": "追求极致性能时：提升方法通常更胜一筹。",
+          "use": "随机森林是几乎无需调参的稳健基线。"
+        },
+        "linear": {
+          "avoid": "变量之间存在非线性关系时。",
+          "use": "可解释性优先或行数极少时。"
+        },
+        "neighbors": {
+          "avoid": "列数很多时：距离会失去意义，性能下降。",
+          "use": "对数据形态不做任何假设的基线。"
+        },
+        "neural": {
+          "avoid": "数据量小的表格数据：提升方法几乎总是更优，且调参更少。",
+          "use": "行数很多且交互关系复杂时。"
+        },
+        "svm": {
+          "avoid": "有数千行时：与提升方法相比扩展性较差。",
+          "use": "行数少而列数多、且边界非线性时。"
+        }
+      },
+      "smp": {
+        "deeplab": {
+          "avoid": "GPU 有限或图像很少时：比 U-Net 重得多，收益却很小。",
+          "use": "需要大感受野又不损失分辨率时：其空洞卷积是 CNN 的参考标准。"
+        },
+        "dpt": {
+          "avoid": "追求速度或数据很少时：它是该系列中最慢的之一。",
+          "use": "使用 Transformer 的稠密预测，当掩码的全局一致性比边缘更重要时。"
+        },
+        "fpn": {
+          "avoid": "目标尺度一致时：金字塔不会带来任何好处。",
+          "use": "处理尺度各异的目标，成本低于 PSPNet 或 DeepLab。"
+        },
+        "linknet": {
+          "avoid": "目标边界必须清晰时：它以细节换取速度。",
+          "use": "该系列中最轻量的：适合实时或小 GPU。"
+        },
+        "manet": {
+          "avoid": "U-Net 已能满足需求时：增加成本却不保证收益。",
+          "use": "同一图像中目标大小差异很大时：这正是其多尺度注意力的用途。"
+        },
+        "pan": {
+          "avoid": "已有可用的 U-Net 时：差别很少能被察觉。",
+          "use": "LinkNet 不够用、而 U-Net 又无法改进时，在速度与精度之间取得平衡。"
+        },
+        "pspnet": {
+          "avoid": "掩码很小或需要精细细节时：其区域池化会模糊边缘。",
+          "use": "上下文丰富的场景，目标周围的环境与目标本身同样重要。"
+        },
+        "segformer": {
+          "avoid": "图像不足几百张时：使用预训练编码器的 U-Net 更胜一筹。",
+          "use": "高效的 Transformer：以可控的成本获得比 CNN 更好的泛化。"
+        },
+        "unet": {
+          "avoid": "具有大量上下文类别的复杂场景：金字塔架构能更好地捕捉全局。",
+          "use": "分割的默认起点，也是生物医学影像的事实标准。掩码很少时也能工作。"
+        },
+        "upernet": {
+          "avoid": "只有一两个类别的项目：对这个问题来说架构过于庞大。",
+          "use": "需要跨尺度统一上下文的复杂多类别场景。"
+        }
+      },
+      "stumpy": {
+        "matrix-profile": {
+          "avoid": "需要分类器时：它描述信号，不预测标签。",
+          "use": "无需训练和标签即可发现基序和异常子序列：理想的探索性初筛。"
+        }
+      },
+      "timm": {
+        "convnext": {
+          "avoid": "语料确实很小时：ResNet 或 EfficientNet 更稳妥。",
+          "use": "与 Transformer 相当、却需要更少数据的现代 CNN。很好的折中方案。"
+        },
+        "efficientnet": {
+          "avoid": "需要最高 CPU 推理速度时：MobileNet 更直接。",
+          "use": "成本相近时精度优于 ResNet；数据量适中时是不错的通用选择。"
+        },
+        "eva": {
+          "avoid": "几乎所有笔记本电脑都不适合：显存超过 16 GB，且最慢。",
+          "use": "想要目录中的精度上限且有大显存 GPU 时。"
+        },
+        "mobilenet": {
+          "avoid": "精度比体积更重要时。",
+          "use": "在 CPU、移动设备或浏览器上用只有几 MB 的模型做分类。"
+        },
+        "pathology": {
+          "avoid": "商业用途：两套权重均为非商业，且该条件会由你训练的模型继承。它也不读取整张切片——这里接收的是图块，而非 WSI。",
+          "use": "已提取的组织病理图块：在 H&E 上的预训练能捕捉 ImageNet 骨干网络看不到的组织纹理。"
+        },
+        "radimagenet": {
+          "avoid": "放射学之外。在组织学或临床摄影上，其预训练毫无帮助，通用 ConvNeXt 表现相当甚至更好。",
+          "use": "CT、MRI 或超声的标注数据很少时：从在 135 万张放射影像上训练的骨干网络出发，而非 ImageNet 照片。"
+        },
+        "resnet": {
+          "avoid": "追求最后一点精度，且有足够数据和 GPU 使用 Transformer 时。",
+          "use": "分类中必不可少的基线：只需少量图像即可训练，必要时可在 CPU 上进行，是衡量其他一切的对照。"
+        },
+        "swin": {
+          "avoid": "语料较小或 GPU 有限时。",
+          "use": "层次化 Transformer：精度上限高，在目标尺度混杂时优于 ViT。"
+        },
+        "vit": {
+          "avoid": "只有几百张图像时：没有强预训练的话表现低于 ResNet。",
+          "use": "数据集中等或较大且有 GPU 时：泛化优于 CNN，也是生物医学骨干网络的基础。"
+        }
+      },
+      "tsai": {
+        "cnn": {
+          "avoid": "模式尺度差异很大时：Inception 覆盖的范围更多。",
+          "use": "朴素卷积：快速、可解释，是良好的基线。"
+        },
+        "inception": {
+          "avoid": "样本极少时：ROCKET 以极低的成本就能取胜。",
+          "use": "具有可训练架构的序列分类强基线。"
+        },
+        "resnet": {
+          "avoid": "需要很长上下文时：Transformer 捕捉得更好。",
+          "use": "1D ResNet：稳健且快速，适合信号分类。"
+        },
+        "rnn": {
+          "avoid": "长序列：训练缓慢，且难以处理远距离依赖。",
+          "use": "顺序起主导作用且长度适中的序列。"
+        },
+        "rocket": {
+          "avoid": "需要调整架构或解释模型时：它不是通过梯度训练的。",
+          "use": "样本极少的序列首选：几秒钟即可训练完成，且难以超越。"
+        },
+        "tcn": {
+          "avoid": "信号很短时：普通 CNN 就够了。",
+          "use": "RNN 的卷积替代方案：训练更快，并通过空洞捕捉长上下文。"
+        },
+        "transformer": {
+          "avoid": "只有几百个窗口时：还没学会就已经过拟合。",
+          "use": "数据充足时，具有远距离依赖的长序列。"
+        },
+        "xception": {
+          "avoid": "Inception 已经够用时：差别通常很小。",
+          "use": "可分离卷积：成本相近时容量高于朴素 CNN。"
+        }
+      },
+      "tslearn": {
+        "kmeans": {
+          "avoid": "存在大量长序列时：DTW 代价高昂。",
+          "use": "借助 DTW，按形状对序列分组并允许时间偏移。"
+        },
+        "kshape": {
+          "avoid": "要捕捉的恰恰是时间偏移时：DTW 处理得更好。",
+          "use": "按归一化形状分组，对幅度和偏置不变。"
+        }
+      },
+      "yolo": {
+        "yolo": {
+          "avoid": "无论速度如何都需要最高精度，或 AGPL-3.0 许可证不适合你发布产品时。",
+          "use": "检测的首选：训练快，能容忍小数据集，并可导出到几乎任何运行时。"
+        }
+      }
+    },
+    "labels": {
+      "avoidWhen": "不宜使用的情况",
+      "license": "许可证",
+      "licenseInherited": "基础模型的许可证会由你训练的模型继承，并随之进入部署。",
+      "licenseVaries": "仓库中的每个模型都有自己的许可证：请查看其模型卡。",
+      "minSamples": "数据量下限（粗略）",
+      "minSamplesCaveat": "这是数量级，不是硬性限制：低于它时，更简单的系列通常表现更好。",
+      "minSamplesValue": "约 {{count}} 个标注样本起",
+      "noBiomedicalYet": "目录中暂无经过生物医学预训练的模型。标记为生物医学的系列是通用架构，配合合适的预设，在此类影像上表现良好。",
+      "pretrainedOn": "预训练数据",
+      "pretrainedOnNone": "从头训练",
+      "reference": "参考性能",
+      "referenceCaveat": "在不同数据集上发表的指标。可用于相互比较各系列，但不能用来预测你的语料会得到什么结果。",
+      "speed": "速度",
+      "title": "如何选择",
+      "useWhen": "适合使用的情况",
+      "vram": "GPU 显存",
+      "vramCaveat": "按后端默认设置估算。"
+    }
+  },
+  "readiness": {
+    "corpus": "{{images}} 张图像 · {{subjects}} 位受试者",
+    "correction": "这不是缺少文档的问题：模型很可能会训练得很差",
+    "noBlock": "以上内容都不会阻止训练。缺失某项时降低的，是模型合约能够声称的内容。",
+    "title": "如果现在开始训练，合约将写明：",
+    "toReach": "要达到“{{level}}”，你还需要：",
+    "warn": {
+      "clase_con_pocos_ejemplos_multiplicada": "样本很少的类别将被数据增强成倍扩增（{{detail}}：类别、样本数和倍数）。这不会产生新病例：只会产生被反复看到的同样病例，模型会把它们记住。",
+      "lectura_unica": "请对语料进行多次读取：没有评估者间一致性，就无法判断标签中有多少取决于标准，又有多少取决于应用标准的人。",
+      "procedencia_desconocida": "有 {{detail}} 个标签的来源未知：无法声称其中哪一部分是手动绘制的。",
+      "reparto_sin_declarar": "请声明划分策略：目前单位和种子是自行决定的，划分无法在应用之外复现。",
+      "sin_criterios": "请声明纳入和排除标准：合约无法说明该模型代表哪些人。",
+      "sin_modalidad": "医学图像未声明模态：无法检查预处理是否与语料相匹配。",
+      "sin_sujetos": "请加载样本的受试者信息：否则无法排除同一患者同时出现在训练集和测试集中。",
+      "sin_test": "请设置测试集：否则指标只是验证指标，会因最佳轮次的选择而产生偏差。",
+      "sujeto_a_medias": "{{detail}} 个样本没有受试者：一半按受试者分组，一半按图像分组，却没有任何提示。",
+      "teselado_exige_inferencia_por_teselas": "使用图块切分时，模型必须逐图块应用，并将预测结果重新拼合。在整张图像上运行得到的结果与所测量的并不一致。",
+      "tipo_de_anotacion_sin_augmentacion": "类型为“{{detail}}”的标注无法增强：这些图像将不带变体地进入。",
+      "volteo_en_modalidad_lateralizada": "语料为 {{detail}}，而预设会做水平翻转。模型将无法学习左右侧性，而左右侧性具有诊断意义。"
+    }
+  },
+  "splitPolicy": {
+    "apply": "应用",
+    "differs": "本次运行未使用推荐比例（{{val}} / {{test}}）。",
+    "intro": "此项目的语料如何划分。以下内容都不会阻止训练：任何未满足的条件都会作为警告显示在划分报告中。",
+    "recommended": "推荐比例（验证 / 测试）",
+    "requireTest": "要求测试集",
+    "requireTestDesc": "仍允许在没有测试集的情况下训练；报告会说明所声明的策略未得到满足。",
+    "seed": "种子",
+    "seedDerived": "由项目派生",
+    "seedDesc": "声明种子后，可以在应用之外复现该划分。",
+    "testShort": "含测试集",
+    "title": "划分策略",
+    "unit": {
+      "auto": "自动",
+      "item": "样本",
+      "subject": "受试者",
+      "video": "视频"
+    },
+    "unitDesc": {
+      "auto": "常规级联：有受试者则按受试者，否则按视频，再否则每张图像各自独立。",
+      "item": "每个样本各自独立。有意放弃分组，而非疏忽所致。",
+      "subject": "按受试者分组，并对没有受试者的样本发出警告，而不是默默放行。",
+      "video": "按视频分组，忽略受试者。适用于受试者并非独立单位的语料。"
+    },
+    "unitLabel": "分组单位"
+  },
+  "splitReport": {
+    "declared": "声明的单位：{{unit}}",
+    "groupedBy": "按{{unit}}分组",
+    "groups": "组",
+    "images": "图像",
+    "seed": "种子 {{seed}}",
+    "subjects": "受试者",
+    "title": "语料是如何划分的",
+    "undeclared": "有 {{count}} 个样本未声明受试者：它们按图像而非受试者分组。",
+    "unit": {
+      "item": "图像",
+      "subject": "受试者",
+      "video": "视频"
+    },
+    "warnings": {
+      "class_absent_in_test": "类别“{{class}}”未出现在测试集中：无论整体指标看起来多好，它都没有被评估。",
+      "class_absent_in_val": "类别“{{class}}”未出现在验证集中：训练期间无法跟踪它的进展。",
+      "no_test": "没有测试集：指标是验证指标，会因最佳轮次的选择而产生偏差。",
+      "single_group": "整个语料只有一个组：没有真正的划分，验证是在训练所用的数据上进行测量。",
+      "subject_partially_declared": "部分样本有受试者，部分没有：一半按受试者分组，一半按图像分组。",
+      "test_required_absent": "此项目声明其训练运行必须有测试集，但当前没有：指标是验证指标。",
+      "unit_unavailable": "划分声明为按受试者，但没有任何样本带有受试者：已按现有信息分组，且没有任何数字显示这一点。"
+    }
   }
 }

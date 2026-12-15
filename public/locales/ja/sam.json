@@ -1,0 +1,58 @@
+{
+  "catalog": {
+    "domain": {
+      "general": "汎用",
+      "microscopia": "顕微鏡",
+      "radiologia": "放射線"
+    },
+    "downloaded": "{{name}} をダウンロードし、使用可能です",
+    "downloading": "ダウンロード中…",
+    "license": "ライセンス：{{license}}",
+    "part": {
+      "decoder": "デコーダー",
+      "encoder": "エンコーダー"
+    },
+    "progress": "{{part}}：{{pct}}%",
+    "source": "ソース",
+    "title": "ダウンロード可能なモデル",
+    "unverified": "未検証",
+    "unverifiedHelp": "ダウンロードはできますが、このアプリで動作するかどうかは誰も確認していません。",
+    "verified": "検証済み",
+    "verifiedHelp": "このモデルはアプリのスモークテストで実行済みです。読み込めるだけでなく、セグメンテーションも行えます。"
+  },
+  "panel": {
+    "candidates": "候補",
+    "clear": "クリア",
+    "encoding": "エンコード中...",
+    "generate": "マスクを生成",
+    "granularity": "粒度",
+    "overlap": "アノテーションとの重なり",
+    "predIou": "予測 IoU の最小値",
+    "progress": "処理中...",
+    "refine": "クリックで調整",
+    "refineExit": "調整を終了",
+    "refineHelp": "左クリック：+ 点。Shift+クリック：− 点。ドラッグ：bbox。Tab：マスク切り替え。Enter：承認。Esc：破棄。",
+    "refineRunning": "マスクを計算中...",
+    "stability": "安定性の最小値",
+    "title": "SAM アシスト"
+  },
+  "section": {
+    "appLevelHint": "SAM モデルはアプリケーション単位で保存され、すべてのプロジェクトで使用されます。",
+    "clearCache": "SAM のメモリを解放",
+    "decoders": "デコーダー",
+    "deleteConfirm": "モデル「{{name}}」を削除しますか？",
+    "empty": "モデルがありません。アップロードしてください。",
+    "encoders": "エンコーダー",
+    "hqMode": "HQ モード (32×32)",
+    "hqModeHint": "候補が増えますが、遅くなります",
+    "loadPair": "選択したペアを読み込む",
+    "pairLoaded": "ペアを読み込みました",
+    "selectOnnx": "ONNX ファイルを選択",
+    "title": "Segment Anything (SAM)",
+    "uploadDecoder": "デコーダーをアップロード",
+    "uploadEncoder": "エンコーダーをアップロード"
+  },
+  "title": "Segment Anything",
+  "toolbarTooltip": "SAM マスクを生成",
+  "toolbarTooltipNoModel": "設定 → SAM でエンコーダー/デコーダーのペアを読み込んでください"
+}

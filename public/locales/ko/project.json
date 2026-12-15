@@ -516,7 +516,9 @@
     "tabular": "테이블 / 클래식 ML",
     "language": "언어",
     "3d": "3D",
-    "comingSoon": "곧 출시"
+    "comingSoon": "곧 출시",
+    "classification": "분류",
+    "images": "이미지"
   },
   "modality": "모달리티",
   "initialClasses": "초기 클래스 (선택사항)",

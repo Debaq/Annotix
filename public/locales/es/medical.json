@@ -9,7 +9,8 @@
     "threshold": "Señal mínima por corte",
     "thresholdHint": "Los cortes que son casi todo aire no entran: serían imágenes negras que el entrenamiento cuenta como fondo puro.",
     "importing": "Importando…",
-    "start": "Importar"
+    "start": "Importar",
+    "anyFile": "Todos los archivos"
   },
   "report": {
     "title": "Qué se importó y qué se quitó",

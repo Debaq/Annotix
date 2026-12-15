@@ -9,7 +9,9 @@
     "keyboardShortcuts": "键盘快捷键",
     "browserAutomation": "浏览器自动化",
     "network": "网络",
-    "study": "研究模式"
+    "study": "研究模式",
+    "diagnostics": "诊断",
+    "sam": "Segment Anything (SAM)"
   },
   "general": {
     "colorMode": "外观",
@@ -28,7 +30,10 @@
     "team": "团队",
     "changelog": "更新日志",
     "roleNicolas": "开发与指导",
-    "roleFelipe": "2026年实习生，计算机工程，UACh"
+    "roleFelipe": "2026年实习生，计算机工程，UACh",
+    "currentBuild": "你当前的版本",
+    "newCommit": "不包含在你的版本中",
+    "newerAvailable": "有 {{count}} 个较新的提交可用"
   },
   "pythonEnv": {
     "systemPython": "系统Python",
@@ -91,7 +96,9 @@
     "backTo": "返回",
     "prepareBackend": "准备后端",
     "filterByTask": "按任务筛选",
-    "allModels": "所有模型"
+    "allModels": "所有模型",
+    "scriptError": "无法生成脚本：{{error}}",
+    "scriptNote": "由运行训练的同一段代码生成，使用示例路径。"
   },
   "cloud": {
     "gcp": {
@@ -200,6 +207,24 @@
     "errors": {
       "sessionId": "会话 ID 长度须为 3–32 个字符，仅可使用字母、数字、连字符和下划线。",
       "condition": "条件最多 32 个字符。"
+    }
+  },
+  "diagnostics": {
+    "autoScroll": "自动滚动",
+    "clear": "清除",
+    "copied": "日志已复制到剪贴板",
+    "copy": "复制",
+    "description": "应用程序的错误和警告日志。报告问题时请复制并粘贴。",
+    "empty": "（无条目）",
+    "logFiles": {
+      "copyPath": "复制路径",
+      "description": "持久化的应用日志。当 Annotix 无声崩溃或在后台失败时很有用。",
+      "noFiles": "（暂无文件）",
+      "openFolder": "打开文件夹",
+      "path": "路径",
+      "pathCopied": "路径已复制",
+      "title": "日志文件",
+      "totalLabel": "总计"
     }
   }
 }

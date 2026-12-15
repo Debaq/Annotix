@@ -209,5 +209,8 @@
     "videoPropagate": {
       "name": "Box zum nächsten Frame kopieren"
     }
-  }
+  },
+  "navigateImages": "Zwischen Bildern navigieren",
+  "save": "Speichern",
+  "selectClass": "Klasse auswählen"
 }

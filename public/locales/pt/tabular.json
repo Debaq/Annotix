@@ -22,5 +22,22 @@
   "deselectAll": "Desselecionar tudo",
   "selected": "selecionadas",
   "saveConfig": "Salvar Configuração",
-  "showingRows": "Mostrando {{shown}} de {{total}} linhas"
+  "showingRows": "Mostrando {{shown}} de {{total}} linhas",
+  "confirmDelete": "Tem certeza de que deseja excluir esta tabela? Esta ação não pode ser desfeita.",
+  "create": "Criar tabela",
+  "createFirst": "Criar a primeira tabela",
+  "createNewDesc": "Crie uma nova tabela manualmente definindo seu nome e as colunas iniciais.",
+  "createNewTitle": "Criar nova tabela",
+  "editor": {
+    "addRow": "Adicionar linha",
+    "noRows": "Ainda sem linhas. Clique em \"Adicionar linha\" para começar.",
+    "title": "Editar dados"
+  },
+  "placeholderColumns": "id, nome, valor, alvo",
+  "placeholderName": "ex.: resultados_2024",
+  "tableName": "Nome da tabela",
+  "tabs": {
+    "edit": "Editar dados",
+    "view": "Pré-visualização e configuração"
+  }
 }

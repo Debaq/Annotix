@@ -209,5 +209,8 @@
     "videoPropagate": {
       "name": "Copiar caja al siguiente fotograma"
     }
-  }
+  },
+  "navigateImages": "Navegar imágenes",
+  "save": "Guardar",
+  "selectClass": "Seleccionar clase"
 }

@@ -9,7 +9,9 @@
     "keyboardShortcuts": "키보드 단축키",
     "browserAutomation": "브라우저 자동화",
     "network": "네트워크",
-    "study": "연구 모드"
+    "study": "연구 모드",
+    "diagnostics": "진단",
+    "sam": "Segment Anything (SAM)"
   },
   "shortcuts": {
     "description": "키 배지를 클릭하여 재할당하세요. Escape를 눌러 취소합니다.",
@@ -78,7 +80,10 @@
     "team": "팀",
     "changelog": "변경 이력",
     "roleNicolas": "개발 & 디렉션",
-    "roleFelipe": "2026 인턴, 컴퓨터공학과, UACh"
+    "roleFelipe": "2026 인턴, 컴퓨터공학과, UACh",
+    "currentBuild": "현재 사용 중인 버전",
+    "newCommit": "현재 버전에 포함되지 않음",
+    "newerAvailable": "새 커밋 {{count}}개 있음"
   },
   "pythonEnv": {
     "systemPython": "시스템 Python",
@@ -141,7 +146,9 @@
     "backTo": "돌아가기",
     "prepareBackend": "백엔드 준비",
     "filterByTask": "작업별 필터",
-    "allModels": "모든 모델"
+    "allModels": "모든 모델",
+    "scriptError": "스크립트를 생성하지 못했습니다: {{error}}",
+    "scriptNote": "학습을 실행하는 것과 동일한 코드가 예시 경로로 생성했습니다."
   },
   "cloud": {
     "gcp": {
@@ -200,6 +207,24 @@
     "errors": {
       "sessionId": "세션 ID는 3~32자여야 하며 영문자, 숫자, 하이픈, 밑줄만 사용할 수 있습니다.",
       "condition": "조건은 최대 32자까지 입력할 수 있습니다."
+    }
+  },
+  "diagnostics": {
+    "autoScroll": "자동 스크롤",
+    "clear": "지우기",
+    "copied": "로그를 클립보드에 복사했습니다",
+    "copy": "복사",
+    "description": "애플리케이션 오류 및 경고 로그입니다. 문제를 보고할 때 복사해서 붙여 넣으세요.",
+    "empty": "(항목 없음)",
+    "logFiles": {
+      "copyPath": "경로 복사",
+      "description": "영구 앱 로그입니다. Annotix가 아무 표시 없이 종료되거나 백그라운드에서 실패할 때 유용합니다.",
+      "noFiles": "(아직 파일 없음)",
+      "openFolder": "폴더 열기",
+      "path": "경로",
+      "pathCopied": "경로를 복사했습니다",
+      "title": "로그 파일",
+      "totalLabel": "합계"
     }
   }
 }

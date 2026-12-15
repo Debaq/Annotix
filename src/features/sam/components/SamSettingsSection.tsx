@@ -245,6 +245,7 @@ interface ModelRowProps {
 }
 
 function ModelRow({ m, selected, onSelect, onDelete, fmtSize }: ModelRowProps) {
+  const { t } = useTranslation();
   return (
     <div
       className="flex items-center gap-2 px-3 py-2 rounded text-xs"
@@ -264,7 +265,7 @@ function ModelRow({ m, selected, onSelect, onDelete, fmtSize }: ModelRowProps) {
       <button
         onClick={onDelete}
         className="opacity-50 hover:opacity-100 hover:text-red-600"
-        title="Delete"
+        title={t('common.delete')}
       >
         <Trash2 className="h-3.5 w-3.5" />
       </button>

@@ -209,5 +209,8 @@
     "videoPropagate": {
       "name": "ボックスを次のフレームにコピー"
     }
-  }
+  },
+  "navigateImages": "画像を移動",
+  "save": "保存",
+  "selectClass": "クラスを選択"
 }

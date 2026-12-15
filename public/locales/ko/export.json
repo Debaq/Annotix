@@ -322,7 +322,11 @@
     "timeseriesCsv": "시계열 CSV",
     "timeseriesCsvDesc": "시계열마다 CSV 한 개(포인트별 레이블 열 포함)와 annotations.csv, classes.csv",
     "timeseriesJson": "시계열 JSON",
-    "timeseriesJsonDesc": "시계열마다 JSON 한 개. 데이터와 주석을 함께 저장"
+    "timeseriesJsonDesc": "시계열마다 JSON 한 개. 데이터와 주석을 함께 저장",
+    "previewRasterized": "래스터화 미리보기",
+    "previewRasterizedDesc": "바운딩 박스/폴리곤을 그려 넣은 이미지 (레이블 없음). 어노테이션을 눈으로 검토할 때 유용합니다",
+    "previewRasterizedLabels": "레이블 포함 래스터화 미리보기",
+    "previewRasterizedLabelsDesc": "박스와 클래스 이름을 위에 그려 넣은 이미지. ZIP에 classes.txt 범례가 포함됩니다"
   },
   "notAvailable": "이 프로젝트 유형에는 내보내기를 사용할 수 없습니다",
   "preparing": "내보내기 준비 중...",

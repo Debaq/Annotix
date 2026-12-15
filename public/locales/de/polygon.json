@@ -5,5 +5,9 @@
   "created": "Polygon erstellt",
   "cancelled": "Zeichnung abgebrochen",
   "cannotDeletePoint": "Punkt kann nicht gelöscht werden. Mindestens {min} Punkte erforderlich.",
-  "pointDeleted": "Punkt gelöscht"
+  "pointDeleted": "Punkt gelöscht",
+  "hintDrawing": "Klick: Punkt hinzufügen · Punkt ziehen, um ihn zu verschieben · Rechtsklick auf einen Punkt oder Rücktaste: entfernen · Enter, Doppelklick oder Klick auf den ersten Punkt: schließen · Esc: abbrechen",
+  "hintEditing": "Punkt ziehen, um ihn zu verschieben · Klick auf einen Zwischenpunkt fügt einen hinzu · Rechtsklick oder Doppelklick auf einen Punkt löscht ihn · Entf: Polygon löschen",
+  "hintIdle": "Klicken, um ein Polygon zu beginnen · Auf ein vorhandenes Polygon klicken, um seine Punkte zu bearbeiten · Strg + Klick: über einer anderen Annotation beginnen",
+  "hintPaused": "Polygon pausiert: zum Polygon-Werkzeug zurückwechseln, um fortzufahren · Enter: schließen · Esc: abbrechen"
 }

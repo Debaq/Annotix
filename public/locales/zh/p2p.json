@@ -125,5 +125,21 @@
   "peerLeft": "{{name}} 离开了会话",
   "downloadFailed": "图片下载失败",
   "hostStoppedSession": "主机已停止会话",
-  "hostStoppedBanner": "主机已停止共享。项目现为只读。"
+  "hostStoppedBanner": "主机已停止共享。项目现为只读。",
+  "confirmLeaveAndDelete": "这将退出 P2P 会话并删除本地副本。是否继续？",
+  "disconnectedBanner": "已与 P2P 会话断开连接。项目为只读。",
+  "readings": {
+    "allMustUpdate": "存在多次读取时，每个节点都需要此版本或更新版本的 Annotix。较旧的版本无法识别图层，将被拒绝并报错。",
+    "blind": "盲读",
+    "blindDesc": "—— 每位评估者看不到其他人的图层。否则，之后测得的任何一致性都毫无意义：两个人看到了同样的东西，因此意见一致。",
+    "blindOn": "盲读会话：你看不到其他人的读数。",
+    "intro": "由不同的人对每个样本进行多次读取，才能说明标签是可复现的，还是仅仅是标注者个人的意见。",
+    "replication": "每个样本的读取次数",
+    "status": "已提交 {{submitted}} / {{replication}} 次读取",
+    "submit": "提交我的读取",
+    "submitDesc": "在提交之前，你的读取只是草稿，不计入一致性。",
+    "submitted": "读取已提交",
+    "title": "多次读取"
+  },
+  "refreshSync": "刷新 P2P"
 }

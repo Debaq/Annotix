@@ -125,5 +125,21 @@
   "peerLeft": "{{name}} ha lasciato la sessione",
   "downloadFailed": "Impossibile scaricare l'immagine",
   "hostStoppedSession": "L'host ha interrotto la sessione",
-  "hostStoppedBanner": "L'host ha smesso di condividere. Il progetto è in sola lettura."
+  "hostStoppedBanner": "L'host ha smesso di condividere. Il progetto è in sola lettura.",
+  "confirmLeaveAndDelete": "Verrà abbandonata la sessione P2P e cancellata la copia locale. Continuare?",
+  "disconnectedBanner": "Disconnesso dalla sessione P2P. Il progetto è in sola lettura.",
+  "readings": {
+    "allMustUpdate": "Con più di una lettura, ogni peer ha bisogno di questa versione di Annotix o successiva. Quelle precedenti non comprendono i livelli e verranno respinte con un errore.",
+    "blind": "Lettura in cieco",
+    "blindDesc": "— ogni valutatore non vede i livelli degli altri. Senza questo, qualsiasi concordanza misurata in seguito non significa nulla: due persone che hanno visto la stessa cosa concordano perché l'hanno vista.",
+    "blindOn": "Sessione in cieco: non vedi le letture degli altri.",
+    "intro": "Leggere ogni campione più di una volta, da persone diverse, è ciò che dice se un'etichetta è riproducibile o solo l'opinione di chi l'ha fatta.",
+    "replication": "Letture per campione",
+    "status": "{{submitted}} di {{replication}} letture inviate",
+    "submit": "Invia la mia lettura",
+    "submitDesc": "Finché non la invii, la tua lettura è una bozza e non conta per la concordanza.",
+    "submitted": "Lettura inviata",
+    "title": "Lettura multipla"
+  },
+  "refreshSync": "Aggiorna P2P"
 }

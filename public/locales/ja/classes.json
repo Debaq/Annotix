@@ -25,5 +25,10 @@
   "updated": "更新済み",
   "description": "このプロジェクトで利用可能なカテゴリを追加、編集、削除します。",
   "save": "変更を保存",
-  "cancel": "キャンセル"
+  "cancel": "キャンセル",
+  "descriptionHelp": "このクラスをアノテーションする際のメモや基準。",
+  "descriptionPlaceholder": "このクラスを説明…",
+  "editDescription": "説明",
+  "moveDown": "下へ移動",
+  "moveUp": "上へ移動"
 }

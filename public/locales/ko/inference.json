@@ -125,5 +125,24 @@
     "done": "완료",
     "elapsed": "경과",
     "errors": "오류"
+  },
+  "error": {
+    "invalidModelFile": "잘못된 모델 파일입니다 (.{{ext}}). .pt, .onnx 또는 .zip을 사용하세요."
+  },
+  "preprocess": {
+    "channel": "채널",
+    "clahe": "CLAHE",
+    "fundusCrop": "안저 크롭 (원형)",
+    "hint": "학습에 사용한 전처리와 일치해야 하며, 그렇지 않으면 성능이 떨어집니다.",
+    "onnxWarn": "ONNX 모델은 아직 네이티브 전처리를 지원하지 않습니다. 무시됩니다.",
+    "reset": "초기화",
+    "title": "전처리"
+  },
+  "ptDetectFailedDesc": "Python/ultralytics가 준비되지 않았습니다. 설정에서 환경을 설치하거나, 패널에서 클래스를 직접 편집하세요.",
+  "ptDetectFailedTitle": "클래스를 감지하지 못한 채 모델이 저장되었습니다",
+  "toast": {
+    "detections": "추론: {{n}}건 감지 ({{time}} ms)",
+    "error": "추론 오류: {{error}}",
+    "noDetections": "추론: 감지 0건 ({{time}} ms). 클래스와 신뢰도 임계값을 확인하세요."
   }
 }

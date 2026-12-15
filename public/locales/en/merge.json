@@ -44,5 +44,7 @@
     "noName": "Enter a project name",
     "noCanonical": "There must be at least one canonical class.",
     "pending": "There are unassigned classes. Assign them to a canonical or explicitly discard them."
-  }
+  },
+  "dragHint": "drag",
+  "menu": "Menu"
 }

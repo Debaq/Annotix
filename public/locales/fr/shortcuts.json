@@ -209,5 +209,8 @@
     "videoPropagate": {
       "name": "Copier la boîte sur l’image suivante"
     }
-  }
+  },
+  "navigateImages": "Naviguer entre les images",
+  "save": "Enregistrer",
+  "selectClass": "Sélectionner la classe"
 }

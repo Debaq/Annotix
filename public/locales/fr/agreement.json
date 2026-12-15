@@ -1,0 +1,27 @@
+{
+  "basis": "Sur {{items}} échantillons lus par {{raters}} évaluateurs",
+  "blandAltman": "Biais {{bias}} px ; 95 % des différences se situent entre {{low}} et {{high}}.",
+  "calculating": "Calcul en cours…",
+  "ci": "IC à 95 % [{{low}}, {{high}}]",
+  "classConflicts": "{{count}} avec un conflit de classe",
+  "onlyOne": "{{count}} vus par un seul évaluateur",
+  "queue": "Désaccords, les plus importants d’abord",
+  "queueHelp": "Cliquez sur un élément pour l’ouvrir et le résoudre. Le nombre indique l’écart entre les lectures.",
+  "reading": {
+    "aceptable": "Concordance passable, avec une grande marge d’amélioration.",
+    "casi_perfecto": "Concordance quasi parfaite.",
+    "moderado": "Concordance modérée.",
+    "peor_que_azar": "Pire que le hasard : les lectures se contredisent systématiquement.",
+    "pobre": "Concordance faible : le critère n’est pas appliqué de manière cohérente.",
+    "sustancial": "Concordance substantielle."
+  },
+  "recalculate": "Recalculer",
+  "statistic": {
+    "bland_altman": "Bland-Altman",
+    "cohen_kappa": "κ de Cohen",
+    "dice": "Dice moyen entre les lectures",
+    "fleiss_kappa": "κ de Fleiss",
+    "iou": "IoU moyenne entre les lectures"
+  },
+  "title": "Concordance inter-évaluateurs"
+}

@@ -5,5 +5,34 @@
   "delete": "Supprimer",
   "confirmDelete": "Êtes-vous sûr de vouloir supprimer cette annotation ?",
   "expand": "Développer",
-  "collapse": "Réduire"
+  "collapse": "Réduire",
+  "provenance": {
+    "author": "Auteur",
+    "confidence": "Confiance",
+    "created": "Créée",
+    "model": "Modèle",
+    "modelGone": "le modèle n’est plus dans le projet",
+    "origin": "Origine",
+    "origins": {
+      "adjudicated": "arbitrée",
+      "import": "importée",
+      "manual": "dessinée à la main",
+      "model": "suggérée par un modèle",
+      "track": "consolidée à partir d’une piste",
+      "unknown": "inconnue"
+    },
+    "review": "Révision",
+    "reviewed": "Révisée le",
+    "reviewedBy": "Révisée par",
+    "reviews": {
+      "accepted": "acceptée sans modification",
+      "corrected": "corrigée",
+      "rejected": "rejetée",
+      "reviewed": "révisée",
+      "unreviewed": "non révisée"
+    },
+    "title": "Provenance",
+    "unknownNote": "Elle est antérieure au suivi de la provenance : impossible de savoir si une personne l’a dessinée ou si un modèle l’a proposée.",
+    "updated": "Modifiée"
+  }
 }

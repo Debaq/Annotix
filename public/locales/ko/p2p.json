@@ -125,5 +125,21 @@
   "peerLeft": "{{name}}님이 세션을 나갔습니다",
   "downloadFailed": "이미지 다운로드 실패",
   "hostStoppedSession": "호스트가 세션을 중지했습니다",
-  "hostStoppedBanner": "호스트가 공유를 중지했습니다."
+  "hostStoppedBanner": "호스트가 공유를 중지했습니다.",
+  "confirmLeaveAndDelete": "P2P 세션에서 나가고 로컬 사본을 삭제합니다. 계속하시겠습니까?",
+  "disconnectedBanner": "P2P 세션과의 연결이 끊어졌습니다. 프로젝트는 읽기 전용입니다.",
+  "readings": {
+    "allMustUpdate": "판독을 여러 번 하려면 모든 피어가 이 버전 이상의 Annotix를 사용해야 합니다. 이전 버전은 레이어를 이해하지 못해 오류와 함께 거부됩니다.",
+    "blind": "블라인드 판독",
+    "blindDesc": "— 각 평가자는 다른 사람의 레이어를 볼 수 없습니다. 이것이 없으면 나중에 측정하는 일치도는 의미가 없습니다. 같은 것을 본 두 사람이 일치하는 것은 같은 것을 봤기 때문입니다.",
+    "blindOn": "블라인드 세션: 다른 사람의 판독 결과가 보이지 않습니다.",
+    "intro": "각 샘플을 서로 다른 사람이 여러 번 판독해야, 레이블이 재현 가능한 것인지 아니면 만든 사람의 의견일 뿐인지 알 수 있습니다.",
+    "replication": "샘플당 판독 횟수",
+    "status": "판독 {{replication}}회 중 {{submitted}}회 제출됨",
+    "submit": "내 판독 제출",
+    "submitDesc": "제출하기 전까지 내 판독은 초안이며 일치도에 반영되지 않습니다.",
+    "submitted": "판독이 제출되었습니다",
+    "title": "다중 판독"
+  },
+  "refreshSync": "P2P 새로고침"
 }

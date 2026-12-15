@@ -1,0 +1,44 @@
+{
+  "import": {
+    "anyFile": "所有文件",
+    "axial": "轴位",
+    "axis": "切片轴（NIfTI）",
+    "coronal": "冠状位",
+    "importing": "正在导入…",
+    "pick": "选择文件",
+    "sagital": "矢状位",
+    "start": "导入",
+    "threshold": "每张切片的最小信号",
+    "thresholdHint": "几乎全是空气的切片不会导入：它们会是全黑图像，训练时会被当作纯背景。",
+    "title": "导入 DICOM / NIfTI"
+  },
+  "report": {
+    "failed": "无法读取的文件（{{count}}）",
+    "files": "已读取文件",
+    "images": "已创建图像",
+    "kept": "已保留采集元数据",
+    "notCovered": "此去标识化未涵盖的内容",
+    "privateRemoved": "另有 {{count}} 个厂商私有标签，已整体丢弃。",
+    "reduced": "已降低精度保留：{{tags}} —— 年龄以整岁表示，而非出生日期。",
+    "removed": "已移除标识符（{{count}}）",
+    "skipped": "已跳过空切片",
+    "subjects": "受试者（已假名化）",
+    "title": "导入了什么，剥离了什么"
+  },
+  "window": {
+    "center": "窗位",
+    "changesImage": "更改窗口会改变正在标注的图像本身，而不只是它的显示效果。在一个窗口下所做的标记，在另一个窗口下可能不再成立。",
+    "computed": "窗口由图像本身计算得出：文件中没有窗口信息。",
+    "fromFile": "窗口来自文件：这是扫描仪认为适合本次采集的设置。",
+    "preset": {
+      "angio": "血管造影",
+      "cerebro": "脑",
+      "higado": "肝",
+      "hueso": "骨",
+      "mediastino": "纵隔",
+      "pulmon": "肺"
+    },
+    "title": "窗口",
+    "width": "窗宽"
+  }
+}

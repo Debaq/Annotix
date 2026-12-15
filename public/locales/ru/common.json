@@ -52,5 +52,17 @@
   "updateDismiss": "Закрыть",
   "loadingProject": "Загрузка проекта...",
   "expand": "Развернуть",
-  "collapse": "Свернуть"
+  "collapse": "Свернуть",
+  "boundingBox": "Ограничивающая рамка",
+  "classification": "Классификация",
+  "error": "Ошибка",
+  "instanceSegmentation": "Сегментация экземпляров",
+  "keypoints": "Ключевые точки",
+  "landmarks": "Ориентиры",
+  "moveDown": "Переместить вниз",
+  "moveUp": "Переместить вверх",
+  "obb": "Ориентированная рамка",
+  "polygon": "Полигон",
+  "refresh": "Обновить",
+  "segmentation": "Сегментация"
 }

@@ -5,5 +5,9 @@
   "created": "多边形已创建",
   "cancelled": "绘制已取消",
   "cannotDeletePoint": "无法删除点。至少需要 {min} 个点。",
-  "pointDeleted": "点已删除"
+  "pointDeleted": "点已删除",
+  "hintDrawing": "单击：添加点 · 拖动点以移动 · 右键单击点或按 Backspace：移除 · Enter、双击或单击第一个点：闭合 · Esc：取消",
+  "hintEditing": "拖动点以移动 · 单击中间点以添加新点 · 右键单击或双击点以删除 · Del：删除多边形",
+  "hintIdle": "单击开始绘制多边形 · 单击已有多边形以编辑其顶点 · Ctrl + 单击：在其他标注上方开始",
+  "hintPaused": "多边形已暂停：切换回多边形工具以继续 · Enter：闭合 · Esc：取消"
 }

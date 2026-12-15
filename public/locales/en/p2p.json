@@ -139,5 +139,7 @@
     "submitted": "Reading submitted",
     "submitDesc": "Until you submit it, your reading is a draft and does not count towards agreement.",
     "blindOn": "Blind session: you do not see the others' readings."
-  }
+  },
+  "confirmLeaveAndDelete": "This will leave the P2P session and delete the local copy. Continue?",
+  "disconnectedBanner": "Disconnected from the P2P session. The project is read-only."
 }

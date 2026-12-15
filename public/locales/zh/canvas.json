@@ -14,5 +14,15 @@
   "brightness": "亮度",
   "contrast": "对比度",
   "temperature": "色温",
-  "sharpness": "锐度"
+  "sharpness": "锐度",
+  "claheLuma": "亮度",
+  "claheLumaTip": "按亮度均衡（保留颜色）",
+  "claheRgbTip": "独立均衡 R/G/B（可校正偏色）",
+  "reclassified": "已将 {{n}} 个标注改为“{{name}}”",
+  "draftDiscarded": "切换图像时已丢弃未完成的绘制",
+  "readOnlyHint": "只读：在 P2P 会话中此项未分配给你",
+  "hintPointsDrawing": "单击：添加点 · 拖动点以移动 · Backspace：移除最后一个点 · Enter：保存 · Esc：取消",
+  "hintPointsPaused": "绘制已暂停：切换回对应工具以继续 · Enter：保存 · Esc：取消",
+  "hintLandmarksEditing": "拖动点以移动 · 右键单击点以删除 · Del：删除标注",
+  "hintKeypointsEditing": "拖动点以移动 · 右键单击点以隐藏或显示 · Del：删除标注"
 }

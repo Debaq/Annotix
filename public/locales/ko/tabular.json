@@ -22,5 +22,22 @@
   "deselectAll": "모두 해제",
   "selected": "선택됨",
   "saveConfig": "구성 저장",
-  "showingRows": "{{total}}개 중 {{shown}}개 행 표시"
+  "showingRows": "{{total}}개 중 {{shown}}개 행 표시",
+  "confirmDelete": "이 테이블을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+  "create": "테이블 만들기",
+  "createFirst": "첫 테이블 만들기",
+  "createNewDesc": "이름과 초기 열을 정의하여 새 테이블을 직접 만듭니다.",
+  "createNewTitle": "새 테이블 만들기",
+  "editor": {
+    "addRow": "행 추가",
+    "noRows": "아직 행이 없습니다. 「행 추가」를 클릭해 시작하세요.",
+    "title": "데이터 편집"
+  },
+  "placeholderColumns": "id, name, value, target",
+  "placeholderName": "예: results_2024",
+  "tableName": "테이블 이름",
+  "tabs": {
+    "edit": "데이터 편집",
+    "view": "미리보기 및 설정"
+  }
 }

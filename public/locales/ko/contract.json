@@ -1,0 +1,51 @@
+{
+  "agreement": "평가자 간 일치도",
+  "auditBroken": "손상됨: 로그가 변조되었거나 기록이 누락되었습니다",
+  "auditChain": "감사 체인",
+  "auditValid": "정상, 이벤트 {{count}}건",
+  "augmentation": "데이터 증강",
+  "augmentationValue": "이미지 {{from}}장에서 변형 {{generated}}개 생성 (train 총 {{total}}장)",
+  "augmentationWhat": "변환",
+  "ciGroups": "{{groups}}개 그룹, 샘플 {{n}}개",
+  "datasetHash": "구성 해시",
+  "declared": "선언됨",
+  "evidenceLevel": "근거 수준",
+  "level": {
+    "declarativo": "선언적",
+    "reproducible": "재현 가능",
+    "trazable": "추적 가능",
+    "verificable": "검증 가능"
+  },
+  "levelDesc": {
+    "declarativo": "모델이 있을 뿐 그 외에는 거의 없습니다. 아이디어를 시험하기에는 좋지만, 누군가에 대한 판단을 내리기에는 적합하지 않습니다.",
+    "reproducible": "여기에 더해 분할이 선언되어 있고 모집단에 대상자가 있습니다. 실험을 반복할 수 있고 파티션 간 누수가 없습니다.",
+    "trazable": "모델이 본 적 없는 데이터로 측정되었고, 레이블의 출처가 알려져 있습니다.",
+    "verificable": "여기에 더해 코퍼스가 두 번 이상 판독되었습니다. 레이블 중 기준에 의한 부분과 적용한 사람에 의한 부분이 얼마나 되는지 알 수 있습니다."
+  },
+  "limitations": "이 모델이 주장할 수 없는 것",
+  "modelHash": "모델 해시",
+  "protocol": {
+    "exclusion": "제외 기준",
+    "exclusionHint": "누가 제외되었고, 그 이유는 무엇인지.",
+    "inclusion": "포함 기준",
+    "inclusionHint": "누가 포함되었는지: 모집단, 기간, 의뢰 경로 등…",
+    "intendedUse": "사용 목적",
+    "intendedUseHint": "모델을 어떤 용도로 쓰려는지. 선별 검사용으로 학습한 모델을 진단에 쓴다고 해서 학습이 잘못된 것이 아니라, 사용이 잘못된 것입니다.",
+    "intro": "한 번만 선언하면 모델 계약서에 그대로 옮겨집니다. 비워 둔 항목은 지어내지 않으며, 계약서의 한계로 표시됩니다.",
+    "modality": "모달리티 및 촬영 조건",
+    "modalityHint": "장비, 프로토콜, 해상도.",
+    "population": "모집단 및 출처",
+    "populationHint": "샘플이 어디에서 왔는지: 한 곳인지 여러 곳인지, 어떤 모집단인지.",
+    "title": "연구 프로토콜"
+  },
+  "provenance": "출처 이력",
+  "provenanceValue": "레이블 {{total}}개 · 알 수 없음 {{unknown}}개 · 거부됨 {{rejected}}개",
+  "seed": "시드",
+  "splitUnit": "분할 단위",
+  "testMetrics": "95 % 구간을 포함한 테스트 지표",
+  "title": "모델 계약서",
+  "write": "계약서 발행",
+  "writeFailed": "계약서를 기록하지 못했습니다",
+  "writing": "기록 중…",
+  "written": "모델 옆에 계약서를 기록했습니다"
+}

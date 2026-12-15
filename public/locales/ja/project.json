@@ -516,7 +516,9 @@
     "tabular": "テーブル / 従来型ML",
     "language": "言語",
     "3d": "3D",
-    "comingSoon": "近日公開"
+    "comingSoon": "近日公開",
+    "classification": "分類",
+    "images": "画像"
   },
   "modality": "モダリティ",
   "initialClasses": "初期クラス（オプション）",

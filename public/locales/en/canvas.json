@@ -14,5 +14,15 @@
   "brightness": "Brightness",
   "contrast": "Contrast",
   "temperature": "Temperature",
-  "sharpness": "Sharpness"
+  "sharpness": "Sharpness",
+  "claheLuma": "Luma",
+  "claheLumaTip": "Equalizes by luminance (preserves color)",
+  "claheRgbTip": "Equalizes R/G/B independently (can correct color casts)",
+  "reclassified": "{{n}} annotation(s) changed to “{{name}}”",
+  "draftDiscarded": "The unfinished drawing was discarded when changing image",
+  "readOnlyHint": "Read-only: this item is not assigned to you in the P2P session",
+  "hintPointsDrawing": "Click: add point · Drag a point to move it · Backspace: remove the last one · Enter: save · Esc: cancel",
+  "hintPointsPaused": "Drawing paused: switch back to its tool to continue · Enter: save · Esc: cancel",
+  "hintLandmarksEditing": "Drag a point to move it · Right-click a point to delete it · Del: delete the annotation",
+  "hintKeypointsEditing": "Drag a point to move it · Right-click a point to hide or show it · Del: delete the annotation"
 }

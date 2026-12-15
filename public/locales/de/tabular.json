@@ -22,5 +22,22 @@
   "deselectAll": "Alle abwählen",
   "selected": "ausgewählt",
   "saveConfig": "Konfiguration speichern",
-  "showingRows": "Zeige {{shown}} von {{total}} Zeilen"
+  "showingRows": "Zeige {{shown}} von {{total}} Zeilen",
+  "confirmDelete": "Möchten Sie diese Tabelle wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
+  "create": "Tabelle erstellen",
+  "createFirst": "Erste Tabelle erstellen",
+  "createNewDesc": "Erstellen Sie manuell eine neue Tabelle, indem Sie Name und Anfangsspalten festlegen.",
+  "createNewTitle": "Neue Tabelle erstellen",
+  "editor": {
+    "addRow": "Zeile hinzufügen",
+    "noRows": "Noch keine Zeilen. Klicken Sie auf „Zeile hinzufügen“, um zu beginnen.",
+    "title": "Daten bearbeiten"
+  },
+  "placeholderColumns": "id, name, value, target",
+  "placeholderName": "z. B. ergebnisse_2024",
+  "tableName": "Tabellenname",
+  "tabs": {
+    "edit": "Daten bearbeiten",
+    "view": "Vorschau & Konfiguration"
+  }
 }

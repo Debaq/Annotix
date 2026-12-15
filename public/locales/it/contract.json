@@ -1,0 +1,51 @@
+{
+  "agreement": "Concordanza tra valutatori",
+  "auditBroken": "COMPROMESSO: il registro è stato manomesso o una scrittura è andata persa",
+  "auditChain": "Catena di audit",
+  "auditValid": "integra, {{count}} eventi",
+  "augmentation": "Data augmentation",
+  "augmentationValue": "{{generated}} varianti da {{from}} immagini ({{total}} in train)",
+  "augmentationWhat": "Trasformazioni",
+  "ciGroups": "{{n}} campioni in {{groups}} gruppi",
+  "datasetHash": "Hash della composizione",
+  "declared": "dichiarato",
+  "evidenceLevel": "Livello di evidenza",
+  "level": {
+    "declarativo": "Dichiarativo",
+    "reproducible": "Riproducibile",
+    "trazable": "Tracciabile",
+    "verificable": "Verificabile"
+  },
+  "levelDesc": {
+    "declarativo": "C'è un modello e poco altro. Va bene per provare un'idea, non per decidere qualcosa su qualcuno.",
+    "reproducible": "In aggiunta, la suddivisione è dichiarata e la popolazione ha dei soggetti: l'esperimento si può ripetere e non c'è leakage tra le partizioni.",
+    "trazable": "È stato misurato su dati che il modello non aveva mai visto e l'origine delle etichette è nota.",
+    "verificable": "In aggiunta, il corpus è stato letto più di una volta: si sa quanta parte dell'etichetta dipende dal criterio e quanta da chi lo applica."
+  },
+  "limitations": "Cosa non può affermare questo modello",
+  "modelHash": "Hash del modello",
+  "protocol": {
+    "exclusion": "Criteri di esclusione",
+    "exclusionHint": "Chi è stato escluso e perché.",
+    "inclusion": "Criteri di inclusione",
+    "inclusionHint": "Chi è stato incluso: popolazione, periodo, percorso di invio…",
+    "intendedUse": "Uso previsto",
+    "intendedUseHint": "Per cosa è pensato il modello. Un modello addestrato per lo screening e usato per la diagnosi non è addestrato male: è usato male.",
+    "intro": "Si dichiara una sola volta; il contratto del modello la trascrive. Ciò che resta vuoto non viene inventato: compare come limitazione del contratto.",
+    "modality": "Modalità e acquisizione",
+    "modalityHint": "Apparecchiature, protocollo, risoluzione.",
+    "population": "Popolazione e fonte",
+    "populationHint": "Da dove provengono i campioni: un centro, più centri, quale popolazione.",
+    "title": "Protocollo dello studio"
+  },
+  "provenance": "Provenienza",
+  "provenanceValue": "{{total}} etichette · {{unknown}} sconosciute · {{rejected}} rifiutate",
+  "seed": "Seed",
+  "splitUnit": "Unità di suddivisione",
+  "testMetrics": "Metriche di test con intervallo al 95 %",
+  "title": "Contratto del modello",
+  "write": "Emetti contratto",
+  "writeFailed": "Impossibile scrivere il contratto",
+  "writing": "Scrittura in corso…",
+  "written": "Contratto scritto accanto al modello"
+}

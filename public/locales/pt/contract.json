@@ -1,0 +1,51 @@
+{
+  "agreement": "Concordância entre avaliadores",
+  "auditBroken": "COMPROMETIDO: o registro foi adulterado ou uma gravação foi perdida",
+  "auditChain": "Cadeia de auditoria",
+  "auditValid": "íntegra, {{count}} eventos",
+  "augmentation": "Data augmentation",
+  "augmentationValue": "{{generated}} variantes a partir de {{from}} imagens ({{total}} no treino)",
+  "augmentationWhat": "Transformações",
+  "ciGroups": "{{n}} amostras em {{groups}} grupos",
+  "datasetHash": "Hash da composição",
+  "declared": "declarado",
+  "evidenceLevel": "Nível de evidência",
+  "level": {
+    "declarativo": "Declarativo",
+    "reproducible": "Reprodutível",
+    "trazable": "Rastreável",
+    "verificable": "Verificável"
+  },
+  "levelDesc": {
+    "declarativo": "Há um modelo e pouco mais. Serve para testar uma ideia, não para decidir nada sobre ninguém.",
+    "reproducible": "Além disso, a divisão é declarada e a população tem sujeitos: o experimento pode ser repetido e não há vazamento entre as partições.",
+    "trazable": "Foi medido em dados que o modelo não havia visto e a origem dos rótulos é conhecida.",
+    "verificable": "Além disso, o corpus foi lido mais de uma vez: sabe-se quanto do rótulo é critério e quanto é a pessoa que o aplica."
+  },
+  "limitations": "O que este modelo não pode afirmar",
+  "modelHash": "Hash do modelo",
+  "protocol": {
+    "exclusion": "Critérios de exclusão",
+    "exclusionHint": "Quem ficou de fora e por quê.",
+    "inclusion": "Critérios de inclusão",
+    "inclusionHint": "Quem foi incluído: população, período, via de encaminhamento…",
+    "intendedUse": "Uso previsto",
+    "intendedUseHint": "Para que o modelo se destina. Um modelo treinado para triagem e usado para diagnóstico não está mal treinado: está mal usado.",
+    "intro": "Declarado uma única vez; o contrato do modelo o transcreve. O que ficar em branco não é inventado: aparece como limitação do contrato.",
+    "modality": "Modalidade e aquisição",
+    "modalityHint": "Equipamento, protocolo, resolução.",
+    "population": "População e fonte",
+    "populationHint": "De onde vieram as amostras: um centro, vários, qual população.",
+    "title": "Protocolo do estudo"
+  },
+  "provenance": "Proveniência",
+  "provenanceValue": "{{total}} rótulos · {{unknown}} desconhecidos · {{rejected}} rejeitados",
+  "seed": "Seed",
+  "splitUnit": "Unidade de divisão",
+  "testMetrics": "Métricas de teste com intervalo de 95 %",
+  "title": "Contrato do modelo",
+  "write": "Emitir contrato",
+  "writeFailed": "Não foi possível gravar o contrato",
+  "writing": "Gravando…",
+  "written": "Contrato gravado ao lado do modelo"
+}

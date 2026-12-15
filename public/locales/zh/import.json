@@ -23,6 +23,15 @@
     "unsupportedFormat": "不支持的数据集格式。支持的格式：YOLO、COCO、Pascal VOC、CSV、按类别分文件夹、U-Net 掩码",
     "corruptedData": "数据集已损坏或不完整",
     "parse": "数据集解析错误。请检查文件格式",
-    "invalidProjectName": "项目名称包含无效字符。仅使用字母数字、连字符、下划线和点"
-  }
+    "invalidProjectName": "项目名称包含无效字符。仅使用字母数字、连字符、下划线和点",
+    "duplicateName": "已存在同名项目。请在导入前修改名称。"
+  },
+  "duplicateNameWarning": "已存在同名项目。",
+  "phase": {
+    "detecting": "正在检测格式",
+    "done": "即将完成",
+    "parsing": "正在读取文件",
+    "saving": "正在保存图像"
+  },
+  "useSuggestedName": "使用"
 }

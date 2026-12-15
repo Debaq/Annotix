@@ -14,5 +14,15 @@
   "brightness": "Luminosité",
   "contrast": "Contraste",
   "temperature": "Température",
-  "sharpness": "Netteté"
+  "sharpness": "Netteté",
+  "claheLuma": "Luma",
+  "claheLumaTip": "Égalise selon la luminance (préserve la couleur)",
+  "claheRgbTip": "Égalise R/V/B indépendamment (peut corriger les dominantes de couleur)",
+  "reclassified": "{{n}} annotation(s) passée(s) à « {{name}} »",
+  "draftDiscarded": "Le tracé inachevé a été abandonné lors du changement d’image",
+  "readOnlyHint": "Lecture seule : cet élément ne vous est pas attribué dans la session P2P",
+  "hintPointsDrawing": "Clic : ajouter un point · Faites glisser un point pour le déplacer · Retour arrière : retirer le dernier · Entrée : enregistrer · Échap : annuler",
+  "hintPointsPaused": "Tracé en pause : revenez à son outil pour continuer · Entrée : enregistrer · Échap : annuler",
+  "hintLandmarksEditing": "Faites glisser un point pour le déplacer · Clic droit sur un point pour le supprimer · Suppr : supprimer l’annotation",
+  "hintKeypointsEditing": "Faites glisser un point pour le déplacer · Clic droit sur un point pour le masquer ou l’afficher · Suppr : supprimer l’annotation"
 }

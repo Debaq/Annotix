@@ -60,5 +60,6 @@
   "emptyFrameYes": "背景です",
   "emptyFrameNo": "未アノテーション",
   "markedBackground": "背景",
-  "unmarkBackground": "解除"
+  "unmarkBackground": "解除",
+  "bakeOpenTracks_other": "終了が設定されていないトラックが {{count}} 件"
 }

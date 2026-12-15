@@ -127,5 +127,22 @@
     "done": "Completado",
     "elapsed": "Transcurrido",
     "errors": "errores"
+  },
+  "error": {
+    "invalidModelFile": "Archivo de modelo no válido (.{{ext}}). Usa .pt, .onnx o .zip."
+  },
+  "preprocess": {
+    "channel": "Canal",
+    "clahe": "CLAHE",
+    "fundusCrop": "Recorte de fondo de ojo (círculo)",
+    "hint": "Debe coincidir con el preprocesamiento usado al entrenar; si no, el rendimiento se degrada.",
+    "onnxWarn": "Los modelos ONNX aún no soportan preprocesamiento nativo. Se ignorará.",
+    "reset": "Restablecer",
+    "title": "Preprocesamiento"
+  },
+  "toast": {
+    "detections": "Inferencia: {{n}} detecciones ({{time}} ms)",
+    "noDetections": "Inferencia: 0 detecciones ({{time}} ms). Revisa las clases y el umbral de confianza.",
+    "error": "Error de inferencia: {{error}}"
   }
 }

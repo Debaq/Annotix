@@ -23,6 +23,15 @@
     "unsupportedFormat": "Nicht unterstütztes Datensatzformat. Unterstützte Formate: YOLO, COCO, Pascal VOC, CSV, Ordner nach Klasse, U-Net-Masken",
     "corruptedData": "Der Datensatz scheint beschädigt oder unvollständig zu sein",
     "parse": "Fehler beim Analysieren des Datensatzes. Bitte überprüfe das Dateiformat",
-    "invalidProjectName": "Der Projektname enthält ungültige Zeichen. Verwende nur alphanumerische Zeichen, Bindestriche, Unterstriche und Punkte"
-  }
+    "invalidProjectName": "Der Projektname enthält ungültige Zeichen. Verwende nur alphanumerische Zeichen, Bindestriche, Unterstriche und Punkte",
+    "duplicateName": "Ein Projekt mit diesem Namen existiert bereits. Ändern Sie ihn vor dem Import."
+  },
+  "duplicateNameWarning": "Ein Projekt mit diesem Namen existiert bereits.",
+  "phase": {
+    "detecting": "Format wird erkannt",
+    "done": "Abschluss",
+    "parsing": "Dateien werden gelesen",
+    "saving": "Bilder werden gespeichert"
+  },
+  "useSuggestedName": "Verwenden"
 }

@@ -5,5 +5,34 @@
   "delete": "删除",
   "confirmDelete": "确定要删除此标注吗？",
   "expand": "展开",
-  "collapse": "折叠"
+  "collapse": "折叠",
+  "provenance": {
+    "author": "作者",
+    "confidence": "置信度",
+    "created": "创建时间",
+    "model": "模型",
+    "modelGone": "该模型已不在项目中",
+    "origin": "来源",
+    "origins": {
+      "adjudicated": "已裁定",
+      "import": "已导入",
+      "manual": "手动绘制",
+      "model": "由模型建议",
+      "track": "由轨迹合并生成",
+      "unknown": "未知"
+    },
+    "review": "审核",
+    "reviewed": "审核时间",
+    "reviewedBy": "审核人",
+    "reviews": {
+      "accepted": "原样接受",
+      "corrected": "已修正",
+      "rejected": "已拒绝",
+      "reviewed": "已审核",
+      "unreviewed": "未审核"
+    },
+    "title": "溯源",
+    "unknownNote": "它早于溯源记录功能：无法判断是人工绘制还是模型提出的。",
+    "updated": "编辑时间"
+  }
 }

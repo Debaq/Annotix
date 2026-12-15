@@ -322,7 +322,11 @@
     "timeseriesCsv": "CSV временных рядов",
     "timeseriesCsvDesc": "По одному CSV на ряд со столбцом метки для каждой точки, плюс annotations.csv и classes.csv",
     "timeseriesJson": "JSON временных рядов",
-    "timeseriesJsonDesc": "По одному JSON на ряд: данные и аннотации вместе"
+    "timeseriesJsonDesc": "По одному JSON на ряд: данные и аннотации вместе",
+    "previewRasterized": "Растровый предпросмотр",
+    "previewRasterizedDesc": "Изображения с нарисованными ограничивающими рамками/полигонами (без подписей). Удобно для визуальной проверки разметки",
+    "previewRasterizedLabels": "Растровый предпросмотр с подписями",
+    "previewRasterizedLabelsDesc": "Изображения с рамками и названием класса поверх. ZIP включает легенду classes.txt"
   },
   "notAvailable": "Экспорт недоступен для этого типа проекта",
   "preparing": "Подготовка экспорта...",

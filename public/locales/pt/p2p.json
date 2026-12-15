@@ -125,5 +125,21 @@
   "peerLeft": "{{name}} saiu da sessão",
   "downloadFailed": "Falha ao baixar imagem",
   "hostStoppedSession": "O host encerrou a sessão",
-  "hostStoppedBanner": "O host parou de compartilhar. O projeto é somente leitura."
+  "hostStoppedBanner": "O host parou de compartilhar. O projeto é somente leitura.",
+  "confirmLeaveAndDelete": "Isso sairá da sessão P2P e excluirá a cópia local. Continuar?",
+  "disconnectedBanner": "Desconectado da sessão P2P. O projeto está em modo somente leitura.",
+  "readings": {
+    "allMustUpdate": "Com mais de uma leitura, todos os peers precisam desta versão do Annotix ou posterior. Os mais antigos não entendem as camadas e serão recusados com um erro.",
+    "blind": "Leitura cega",
+    "blindDesc": "— cada avaliador não vê as camadas dos outros. Sem isso, qualquer concordância medida depois não significa nada: duas pessoas que viram a mesma coisa concordam porque a viram.",
+    "blindOn": "Sessão cega: você não vê as leituras dos outros.",
+    "intro": "Ler cada amostra mais de uma vez, por pessoas diferentes, é o que revela se um rótulo é reprodutível ou apenas a opinião de quem o fez.",
+    "replication": "Leituras por amostra",
+    "status": "{{submitted}} de {{replication}} leituras enviadas",
+    "submit": "Enviar minha leitura",
+    "submitDesc": "Até você enviá-la, sua leitura é um rascunho e não conta para a concordância.",
+    "submitted": "Leitura enviada",
+    "title": "Leitura múltipla"
+  },
+  "refreshSync": "Atualizar P2P"
 }

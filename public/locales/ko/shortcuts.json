@@ -209,5 +209,8 @@
     "videoPropagate": {
       "name": "다음 프레임으로 박스 복사"
     }
-  }
+  },
+  "navigateImages": "이미지 탐색",
+  "save": "저장",
+  "selectClass": "클래스 선택"
 }

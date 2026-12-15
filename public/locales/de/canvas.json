@@ -14,5 +14,15 @@
   "brightness": "Helligkeit",
   "contrast": "Kontrast",
   "temperature": "Temperatur",
-  "sharpness": "Schärfe"
+  "sharpness": "Schärfe",
+  "claheLuma": "Luma",
+  "claheLumaTip": "Gleicht nach Luminanz aus (erhält die Farbe)",
+  "claheRgbTip": "Gleicht R/G/B unabhängig aus (kann Farbstiche korrigieren)",
+  "reclassified": "{{n}} Annotation(en) auf „{{name}}“ geändert",
+  "draftDiscarded": "Die unfertige Zeichnung wurde beim Bildwechsel verworfen",
+  "readOnlyHint": "Schreibgeschützt: Dieses Element ist dir in der P2P-Sitzung nicht zugewiesen",
+  "hintPointsDrawing": "Klick: Punkt hinzufügen · Punkt ziehen, um ihn zu verschieben · Rücktaste: letzten entfernen · Enter: speichern · Esc: abbrechen",
+  "hintPointsPaused": "Zeichnung pausiert: zum Werkzeug zurückwechseln, um fortzufahren · Enter: speichern · Esc: abbrechen",
+  "hintLandmarksEditing": "Punkt ziehen, um ihn zu verschieben · Rechtsklick auf einen Punkt löscht ihn · Entf: Annotation löschen",
+  "hintKeypointsEditing": "Punkt ziehen, um ihn zu verschieben · Rechtsklick auf einen Punkt blendet ihn aus oder ein · Entf: Annotation löschen"
 }

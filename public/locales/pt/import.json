@@ -23,6 +23,15 @@
     "unsupportedFormat": "Formato de dataset não suportado. Formatos suportados: YOLO, COCO, Pascal VOC, CSV, Pastas por Classe, Máscaras U-Net",
     "corruptedData": "O dataset parece estar corrompido ou incompleto",
     "parse": "Erro ao analisar o dataset. Por favor, verifique o formato do arquivo",
-    "invalidProjectName": "O nome do projeto contém caracteres inválidos. Use apenas caracteres alfanuméricos, hífens, sublinhados e pontos"
-  }
+    "invalidProjectName": "O nome do projeto contém caracteres inválidos. Use apenas caracteres alfanuméricos, hífens, sublinhados e pontos",
+    "duplicateName": "Já existe um projeto com esse nome. Altere-o antes de importar."
+  },
+  "duplicateNameWarning": "Já existe um projeto com esse nome.",
+  "phase": {
+    "detecting": "Detectando formato",
+    "done": "Finalizando",
+    "parsing": "Lendo arquivos",
+    "saving": "Salvando imagens"
+  },
+  "useSuggestedName": "Usar"
 }

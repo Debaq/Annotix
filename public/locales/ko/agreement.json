@@ -1,0 +1,27 @@
+{
+  "basis": "{{raters}}명의 평가자가 판독한 {{items}}개 샘플 기준",
+  "blandAltman": "편향 {{bias}} px, 차이의 95%가 {{low}}에서 {{high}} 사이에 있습니다.",
+  "calculating": "계산 중…",
+  "ci": "95% CI [{{low}}, {{high}}]",
+  "classConflicts": "클래스 불일치 {{count}}건",
+  "onlyOne": "한 명만 확인 {{count}}건",
+  "queue": "불일치 항목 (큰 순서)",
+  "queueHelp": "클릭하면 열어서 해결할 수 있습니다. 숫자는 판독 간의 차이 정도입니다.",
+  "reading": {
+    "aceptable": "보통 수준의 일치도이며, 개선의 여지가 많습니다.",
+    "casi_perfecto": "거의 완벽한 일치입니다.",
+    "moderado": "중간 수준의 일치입니다.",
+    "peor_que_azar": "우연보다 낮음: 판독 결과가 체계적으로 서로 모순됩니다.",
+    "pobre": "낮은 일치도: 기준이 일관되게 적용되지 않고 있습니다.",
+    "sustancial": "상당한 수준의 일치입니다."
+  },
+  "recalculate": "다시 계산",
+  "statistic": {
+    "bland_altman": "Bland-Altman",
+    "cohen_kappa": "Cohen의 κ",
+    "dice": "판독 간 평균 Dice",
+    "fleiss_kappa": "Fleiss의 κ",
+    "iou": "판독 간 평균 IoU"
+  },
+  "title": "평가자 간 일치도"
+}

@@ -44,5 +44,7 @@
     "noName": "Informe um nome de projeto",
     "noCanonical": "Deve haver ao menos uma classe canônica.",
     "pending": "Há classes não atribuídas. Atribua-as a uma canônica ou descarte-as explicitamente."
-  }
+  },
+  "dragHint": "arrastar",
+  "menu": "Menu"
 }
