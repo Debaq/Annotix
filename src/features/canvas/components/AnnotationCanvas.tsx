@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo, useReducer } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Stage, Layer, Image as KonvaImage, Rect, Transformer, Line, Circle, Group, Text } from 'react-konva';
+import { Stage, Layer, Image as KonvaImage, Rect, Transformer, Line, Circle, Group, Text, Label, Tag } from 'react-konva';
 import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { convertFileSrc } from '@tauri-apps/api/core';
@@ -32,6 +32,7 @@ import { MaskHandler, type MaskPreviewImage } from '../handlers/MaskHandler';
 import { BBoxRenderer } from './renderers/BBoxRenderer';
 import { OBBRenderer } from './renderers/OBBRenderer';
 import { PolygonRenderer } from './renderers/PolygonRenderer';
+import { PolygonDraftRenderer } from './renderers/PolygonDraftRenderer';
 import { KeypointsRenderer } from './renderers/KeypointsRenderer';
 import { LandmarksRenderer } from './renderers/LandmarksRenderer';
 import { MaskRenderer } from './renderers/MaskRenderer';
@@ -50,6 +51,10 @@ import { useSamClassAccept } from '../../sam/hooks/useSamClassAccept';
 import { useSamRefineKeyboard } from '../../sam/hooks/useSamRefineKeyboard';
 import { useSamAutoGenerate } from '../../sam/hooks/useSamAutoGenerate';
 import { samEncodeImage } from '@/lib/tauriDb';
+import { useP2pCanEdit } from '../../p2p/hooks/useP2pCanEdit';
+import { useInferenceConfigStore } from '../../inference/store/inferenceConfigStore';
+import { topLeft } from '../utils/bounds';
+import { onBeforeImageChange } from '../../core/store/beforeImageChange';
 
 const ZOOM_WHEEL_FACTOR = 1.05;
 const MIN_ZOOM_SCALE = 1;
@@ -93,6 +98,9 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
 
   // Auto-lock/unlock para presencia P2P
   useImagePresence(project?.id, image?.id);
+  // En una sesión P2P sólo edita quien tiene el ítem asignado. Sin esto el
+  // canvas dejaba dibujar y el guardado se descartaba en silencio.
+  const canEdit = useP2pCanEdit(image?.id, image?.videoId ?? null);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -120,13 +128,29 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
   const [maskBrushShape, setMaskBrushShape] = useState<'circle' | 'square'>('circle');
   const [maskMaxBrushSize, setMaskMaxBrushSize] = useState(100);
   const [maskDirty, setMaskDirty] = useState(false);
-  const [maskCursor, setMaskCursor] = useState<{ x: number; y: number; visible: boolean }>({
-    x: 0,
-    y: 0,
-    visible: false,
-  });
-  const [crosshairPos, setCrosshairPos] = useState<{ x: number; y: number; visible: boolean }>({ x: 0, y: 0, visible: false });
+  // La cruz y el cursor del pincel se mueven a mano sobre el nodo de Konva:
+  // con estado de React, cada movimiento del ratón repintaba el canvas entero.
+  const crosshairRef = useRef<Konva.Group>(null);
+  const maskCursorRef = useRef<Konva.Group>(null);
+  const moveOverlay = useCallback((node: Konva.Group | null, x: number, y: number, visible: boolean) => {
+    if (!node) return;
+    if (!visible && !node.visible()) return;
+    node.position({ x, y });
+    node.visible(visible);
+    node.getLayer()?.batchDraw();
+  }, []);
   const [, forceKeypointsPreviewUpdate] = useReducer((v: number) => v + 1, 0);
+  const [, forcePolygonDraftUpdate] = useReducer((v: number) => v + 1, 0);
+  // Los borradores avisan en cada movimiento del ratón: un repintado por frame basta.
+  const draftRafRef = useRef(0);
+  const scheduleDraftUpdate = useCallback(() => {
+    if (draftRafRef.current) return;
+    draftRafRef.current = requestAnimationFrame(() => {
+      draftRafRef.current = 0;
+      forcePolygonDraftUpdate();
+    });
+  }, []);
+  useEffect(() => () => cancelAnimationFrame(draftRafRef.current), []);
 
   // Middle-button pan state
   const middlePanRef = useRef<{ active: boolean; startX: number; startY: number; startPosX: number; startPosY: number; moved: boolean } | null>(null);
@@ -157,15 +181,15 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
     const count = event.predictionsCount;
     const time = Math.round(event.inferenceTimeMs);
     if (count > 0) {
-      toast({ title: `Inferencia: ${count} detecciones (${time}ms)`, duration: 3000 });
+      toast({ title: t('inference.toast.detections', { n: count, time }), duration: 3000 });
     } else {
-      toast({ title: `Inferencia: 0 detecciones (${time}ms). Revisa clases y umbral de confianza.`, variant: 'destructive', duration: 5000 });
+      toast({ title: t('inference.toast.noDetections', { time }), variant: 'destructive', duration: 5000 });
     }
-  }, [toast]);
+  }, [toast, t]);
 
   const handleInferenceError = useCallback((event: InferenceErrorEvent) => {
-    toast({ title: `Error de inferencia: ${event.error}`, variant: 'destructive', duration: 6000 });
-  }, [toast]);
+    toast({ title: t('inference.toast.error', { error: event.error }), variant: 'destructive', duration: 6000 });
+  }, [toast, t]);
 
   const {
     running: inferenceRunning,
@@ -177,11 +201,12 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
 
   const handleRunInference = useCallback(async () => {
     if (!projectId || !inferenceModel || !currentImageId) return;
+    const inferenceConfig = useInferenceConfigStore.getState();
     const config: InferenceConfig = {
-      confidenceThreshold: 0.25,
+      confidenceThreshold: inferenceConfig.confidence,
       inputSize: inferenceModel.inputSize || null,
-      device: 'cpu',
-      iouThreshold: 0.45,
+      device: inferenceConfig.device,
+      iouThreshold: inferenceConfig.iouThreshold,
     };
     await startSingleInference(projectId, inferenceModel.id, currentImageId, config);
   }, [projectId, inferenceModel, currentImageId, startSingleInference]);
@@ -348,6 +373,36 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
   }, [activeClassId, polygonHandler]);
 
   useEffect(() => {
+    polygonHandler.setChangeCallback(scheduleDraftUpdate);
+    landmarksHandler.setChangeCallback(scheduleDraftUpdate);
+    return () => {
+      polygonHandler.setChangeCallback(null);
+      landmarksHandler.setChangeCallback(null);
+    };
+  }, [polygonHandler, landmarksHandler, scheduleDraftUpdate]);
+
+  // Ninguna herramienta deja puntos fuera de la imagen.
+  useEffect(() => {
+    if (!konvaImage) return;
+    const { width, height } = konvaImage;
+    bboxHandler.setBounds(width, height);
+    obbHandler.setBounds(width, height);
+    polygonHandler.setBounds(width, height);
+    landmarksHandler.setBounds(width, height);
+    keypointsHandler.setBounds(width, height);
+  }, [konvaImage, bboxHandler, obbHandler, polygonHandler, landmarksHandler, keypointsHandler]);
+
+  // Tolerancias en píxeles de pantalla, no de imagen: con zoom se puede anotar
+  // un objeto de pocos píxeles y agarrar el punto que se tiene debajo.
+  useEffect(() => {
+    const screenToImage = 1 / (scale * stageScale);
+    const minSize = Math.max(1, Math.min(5, 5 * screenToImage));
+    bboxHandler.setMinSize(minSize);
+    obbHandler.setMinSize(minSize);
+    keypointsHandler.setSelectionRadius(12 * screenToImage);
+  }, [scale, stageScale, bboxHandler, obbHandler, keypointsHandler]);
+
+  useEffect(() => {
     keypointsHandler.updateActiveClassId(activeClassId);
   }, [activeClassId, keypointsHandler]);
 
@@ -364,8 +419,6 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
   // Actualizar activeClassId y classColor en el MaskHandler sin recrearlo
   // Si cambió la clase mientras el handler está activo, guardar y reinicializar
   useEffect(() => {
-    console.log('[AnnotationCanvas] Actualizando MaskHandler con activeClassId:', activeClassId, 'y color:', classColor);
-
     // Si el handler está activo con otra clase, guardar primero y reinicializar
     if (maskHandler.isActive() && maskHandler.getDrawingClassId() !== activeClassId) {
       maskHandler.finish().then(() => {
@@ -402,17 +455,23 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
       return;
     }
 
+    let changed = 0;
     for (const id of selectedAnnotationIds) {
       const ann = annotations.find((a) => a.id === id);
       if (ann && ann.classId !== activeClassId) {
         updateAnnotation(id, { classId: activeClassId });
+        changed++;
       }
     }
-  }, [activeClassId, selectedAnnotationIds, annotations, updateAnnotation]);
+    // Cambiar de clase con algo seleccionado lo reclasifica: que se note.
+    if (changed > 0) {
+      const className = project?.classes.find((c) => c.id === activeClassId)?.name ?? '';
+      toast({ title: t('canvas.reclassified', { n: changed, name: className }), duration: 2500 });
+    }
+  }, [activeClassId, selectedAnnotationIds, annotations, updateAnnotation, project, toast, t]);
 
   // Actualizar callback de addAnnotation en TODOS los handlers cuando cambia
   useEffect(() => {
-    console.log('[AnnotationCanvas] Actualizando callback addAnnotation en todos los handlers');
     bboxHandler.updateAddAnnotationCallback(addAnnotationWithMaskReplace);
     obbHandler.updateAddAnnotationCallback(addAnnotationWithMaskReplace);
     polygonHandler.updateAddAnnotationCallback(addAnnotationWithMaskReplace);
@@ -423,6 +482,7 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
 
   // Get current handler based on active tool
   const currentHandler = useMemo(() => {
+    if (!canEdit) return null;
     switch (activeTool) {
       case 'bbox': return activeClassId !== null ? bboxHandler : null;
       case 'obb': return activeClassId !== null ? obbHandler : null;
@@ -432,7 +492,7 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
       case 'mask': return activeClassId !== null ? maskHandler : null;
       default: return null;
     }
-  }, [activeTool, activeClassId, bboxHandler, obbHandler, polygonHandler, keypointsHandler, landmarksHandler, maskHandler]);
+  }, [canEdit, activeTool, activeClassId, bboxHandler, obbHandler, polygonHandler, keypointsHandler, landmarksHandler, maskHandler]);
 
   // Load image from filesystem via Tauri
   const loadImageId = image?.id;
@@ -524,6 +584,7 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
   }, [loadImageId, loadProjectId]);
 
   // Handle container resize
+  const hasKonvaImage = konvaImage !== null;
   useEffect(() => {
     if (!containerRef.current) return;
 
@@ -558,7 +619,9 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
 
     resizeObserver.observe(containerRef.current);
     return () => resizeObserver.disconnect();
-  }, [image?.id]);
+    // El contenedor no existe hasta que la imagen carga: sin `hasKonvaImage`
+    // la primera imagen se quedaba sin observar.
+  }, [image?.id, hasKonvaImage]);
 
   // Recentrar al cambiar modo de galería (el layout cambia sin cambiar la imagen)
   useEffect(() => {
@@ -586,7 +649,13 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
   useEffect(() => {
     if (selectedAnnotationIds.size > 0 && trRef.current && stageRef.current) {
       const stage = stageRef.current;
+      // Sólo cajas: polígonos, keypoints y landmarks se editan por sus puntos;
+      // el transformer los escalaría en pantalla sin tocar sus datos.
       const nodes = [...selectedAnnotationIds]
+        .filter(id => {
+          const type = annotations.find(a => a.id === id)?.type;
+          return type === 'bbox' || type === 'obb';
+        })
         .map(id => stage.findOne('#ann-' + id))
         .filter((node): node is Konva.Node => node !== undefined);
       if (nodes.length > 0) {
@@ -599,6 +668,20 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
       trRef.current.nodes([]);
     }
   }, [selectedAnnotationIds, annotations]);
+
+  // El paneo no puede sacar la imagen entera de la vista: siempre queda un margen.
+  const clampStagePos = useCallback((pos: { x: number; y: number }, zoom: number) => {
+    if (!konvaImage) return pos;
+    const margin = 60;
+    const left = imageOffset.x * zoom;
+    const top = imageOffset.y * zoom;
+    const width = konvaImage.width * scale * zoom;
+    const height = konvaImage.height * scale * zoom;
+    return {
+      x: Math.max(margin - width - left, Math.min(stageSize.width - margin - left, pos.x)),
+      y: Math.max(margin - height - top, Math.min(stageSize.height - margin - top, pos.y)),
+    };
+  }, [konvaImage, imageOffset, scale, stageSize]);
 
   // Handle zoom with mouse wheel
   const handleWheel = (e: KonvaEventObject<WheelEvent>) => {
@@ -638,10 +721,10 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
     if (clampedScale <= MIN_ZOOM_SCALE) {
       setStagePos({ x: 0, y: 0 });
     } else {
-      setStagePos({
+      setStagePos(clampStagePos({
         x: pointer.x - mousePointTo.x * clampedScale,
         y: pointer.y - mousePointTo.y * clampedScale,
-      });
+      }, clampedScale));
     }
   };
 
@@ -652,10 +735,9 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
         e.target.position({ x: 0, y: 0 });
         setStagePos({ x: 0, y: 0 });
       } else {
-        setStagePos({
-          x: e.target.x(),
-          y: e.target.y(),
-        });
+        const pos = clampStagePos({ x: e.target.x(), y: e.target.y() }, stageScale);
+        e.target.position(pos);
+        setStagePos(pos);
       }
     }
   };
@@ -724,10 +806,15 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
       return;
     }
 
+    // El botón derecho no dibuja: sobre un vértice lo elimina (lo gestiona el renderer).
+    if (e.evt.button !== 0) return;
+
     const clickedOnEmpty = e.target === e.target.getStage();
     const clickedOnImage = e.target.getClassName() === 'Image';
+    // Ctrl + clic dibuja aunque haya una anotación debajo (objetos solapados o anidados).
+    const drawThrough = e.evt.ctrlKey && currentHandler !== null && activeTool !== 'mask';
 
-    if (clickedOnEmpty || clickedOnImage) {
+    if (clickedOnEmpty || clickedOnImage || drawThrough) {
       // SAM Assist: si el click cae sobre una máscara candidata, no iniciar dibujo;
       // el usuario debe presionar una clase para confirmar (lo gestiona useSamClassAccept).
       if (samAssistActive && useSamStore.getState().hoverMaskId) {
@@ -738,7 +825,19 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
         return;
       }
 
+      const hadSelection = selectedAnnotationIds.size > 0;
       selectAnnotation(null, false);
+
+      if (activeTool === 'polygon') {
+        // Con un polígono seleccionado, el clic fuera sólo deselecciona:
+        // no empieza otro polígono por accidente.
+        if (hadSelection && !polygonHandler.isActive() && !drawThrough) return;
+        // Doble clic: cierra el polígono en vez de repetir el punto.
+        if (e.evt.detail >= 2 && polygonHandler.isActive()) {
+          void polygonHandler.finish();
+          return;
+        }
+      }
 
       if (activeTool === 'mask' && konvaImage) {
         // Reinicializar si no está activo O si la clase cambió
@@ -771,10 +870,10 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
       if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
         middlePanRef.current.moved = true;
       }
-      setStagePos({
+      setStagePos(clampStagePos({
         x: middlePanRef.current.startPosX + dx,
         y: middlePanRef.current.startPosY + dy,
-      });
+      }, stageScale));
       return;
     }
 
@@ -799,7 +898,7 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
           coords.imageY >= 0 &&
           coords.imageX <= image.width &&
           coords.imageY <= image.height;
-        setCrosshairPos({ x: coords.canvasX, y: coords.canvasY, visible: insideImage });
+        moveOverlay(crosshairRef.current, coords.canvasX, coords.canvasY, insideImage);
       }
 
       if (activeTool === 'mask' && image) {
@@ -809,11 +908,7 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
           coords.imageX <= image.width &&
           coords.imageY <= image.height;
 
-        setMaskCursor({
-          x: coords.canvasX,
-          y: coords.canvasY,
-          visible: insideImage,
-        });
+        moveOverlay(maskCursorRef.current, coords.canvasX, coords.canvasY, insideImage);
       }
     }
   };
@@ -845,10 +940,15 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
   // Handle annotation drag (si es AI, pasa a ser del usuario)
   const handleAnnotationDragEnd = (id: string, e: KonvaEventObject<DragEvent>) => {
     const node = e.target;
-    const x = (node.x() - imageOffset.x) / scale;
-    const y = (node.y() - imageOffset.y) / scale;
     const width = node.width() / scale;
     const height = node.height() / scale;
+    // La caja no sale de la imagen. El nodo se recoloca a mano: si el valor
+    // recortado coincide con el anterior, React no lo movería de vuelta.
+    const maxX = Math.max(0, (konvaImage?.width ?? Infinity) - width);
+    const maxY = Math.max(0, (konvaImage?.height ?? Infinity) - height);
+    const x = Math.max(0, Math.min(maxX, (node.x() - imageOffset.x) / scale));
+    const y = Math.max(0, Math.min(maxY, (node.y() - imageOffset.y) / scale));
+    node.position({ x: x * scale + imageOffset.x, y: y * scale + imageOffset.y });
 
     const ann = annotations.find(a => a.id === id);
     updateAnnotation(id, {
@@ -867,10 +967,19 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
     node.scaleX(1);
     node.scaleY(1);
 
-    const x = (node.x() - imageOffset.x) / scale;
-    const y = (node.y() - imageOffset.y) / scale;
-    const width = Math.max(5, (node.width() * scaleX) / scale);
-    const height = Math.max(5, (node.height() * scaleY) / scale);
+    const imgW = konvaImage?.width ?? Infinity;
+    const imgH = konvaImage?.height ?? Infinity;
+    const rawX = (node.x() - imageOffset.x) / scale;
+    const rawY = (node.y() - imageOffset.y) / scale;
+    const rawW = (node.width() * scaleX) / scale;
+    const rawH = (node.height() * scaleY) / scale;
+    // Recorte a la imagen, conservando un tamaño mínimo de un píxel.
+    const x = Math.max(0, Math.min(imgW - 1, rawX));
+    const y = Math.max(0, Math.min(imgH - 1, rawY));
+    const width = Math.max(1, Math.min(imgW, rawX + rawW) - x);
+    const height = Math.max(1, Math.min(imgH, rawY + rawH) - y);
+    node.position({ x: x * scale + imageOffset.x, y: y * scale + imageOffset.y });
+    node.size({ width: width * scale, height: height * scale });
 
     const ann = annotations.find(a => a.id === id);
     updateAnnotation(id, {
@@ -918,8 +1027,10 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
   // Handle OBB drag
   const handleOBBDragEnd = (id: string, e: KonvaEventObject<DragEvent>) => {
     const group = e.target;
-    const x = (group.x() - imageOffset.x) / scale;
-    const y = (group.y() - imageOffset.y) / scale;
+    // El centro de la caja orientada se queda dentro de la imagen.
+    const x = Math.max(0, Math.min(konvaImage?.width ?? Infinity, (group.x() - imageOffset.x) / scale));
+    const y = Math.max(0, Math.min(konvaImage?.height ?? Infinity, (group.y() - imageOffset.y) / scale));
+    group.position({ x: x * scale + imageOffset.x, y: y * scale + imageOffset.y });
 
     const currentAnn = annotations.find(a => a.id === id);
     if (currentAnn && currentAnn.type === 'obb') {
@@ -948,7 +1059,15 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
   useEffect(() => {
     const mod = modifierStateRef.current;
 
+    const isTyping = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      return !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Escribir en un campo de texto no dispara atajos del canvas
+      if (isTyping(e)) return;
+
       // Handler specific shortcuts (Enter/Escape)
       if (currentHandler && currentHandler.isActive()) {
         if (matchesShortcut(e, 'confirm-drawing') && currentHandler.finish) {
@@ -1061,6 +1180,64 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
     };
   }, [currentHandler, project?.type, maskHandler, activeTool, setActiveTool]);
 
+  // Teclas del borrador en curso (polígono, landmarks o keypoints). Van en fase
+  // de captura para adelantarse a los atajos globales: Ctrl+Z y Retroceso
+  // quitan el último punto en vez de deshacer o borrar anotaciones. Siguen
+  // activas con la herramienta de pan.
+  useEffect(() => {
+    const handleDraftKeys = (e: KeyboardEvent) => {
+      const draft =
+        polygonHandler.isActive() ? { handler: polygonHandler, tool: 'polygon' }
+        : landmarksHandler.isActive() ? { handler: landmarksHandler, tool: 'landmarks' }
+        : keypointsHandler.isActive() ? { handler: keypointsHandler, tool: 'keypoints' }
+        : null;
+      if (!draft) return;
+      if (activeTool !== draft.tool && activeTool !== 'pan') return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+
+      if (matchesShortcut(e, 'confirm-drawing')) {
+        void draft.handler.finish();
+      } else if (matchesShortcut(e, 'cancel-drawing')) {
+        draft.handler.cancel();
+      } else if (matchesShortcut(e, 'undo') || e.key === 'Backspace' || e.key === 'Delete') {
+        draft.handler.removeLastPoint();
+      } else {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
+    window.addEventListener('keydown', handleDraftKeys, true);
+    return () => window.removeEventListener('keydown', handleDraftKeys, true);
+  }, [polygonHandler, landmarksHandler, keypointsHandler, activeTool]);
+
+  // Antes de cambiar de imagen se guarda lo que esté a medias y sea válido:
+  // en ese momento la imagen actual todavía es la suya. Un polígono con menos
+  // de tres puntos no se puede guardar y se descarta con aviso más abajo.
+  useEffect(() => onBeforeImageChange(() => {
+    if (maskHandler.isActive()) void maskHandler.finish();
+    if (polygonHandler.canFinish()) void polygonHandler.finish();
+    if (landmarksHandler.canFinish()) void landmarksHandler.finish();
+    if (keypointsHandler.isActive()) void keypointsHandler.finish();
+  }), [maskHandler, polygonHandler, landmarksHandler, keypointsHandler]);
+
+  // Soltar el ratón fuera del canvas también termina el trazo: sin esto la
+  // caja quedaba «pegada» al cursor al volver a entrar.
+  useEffect(() => {
+    const handleWindowMouseUp = () => {
+      if (bboxHandler.isActive()) bboxHandler.onMouseUp();
+      if (obbHandler.isActive()) obbHandler.onMouseUp();
+      keypointsHandler.onMouseUp();
+      middlePanRef.current = null;
+    };
+    window.addEventListener('mouseup', handleWindowMouseUp);
+    return () => window.removeEventListener('mouseup', handleWindowMouseUp);
+  }, [bboxHandler, obbHandler, keypointsHandler]);
+
   // Finish previous handler when tool changes or image changes
   useEffect(() => {
     if (!konvaImage) return;
@@ -1073,7 +1250,6 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
 
     // Si cambió el proyecto, resetear TODO sin guardar y SALIR
     if (prevProjectId !== null && prevProjectId !== currentProjectId) {
-      console.log('[AnnotationCanvas] Proyecto cambió, reseteando todos los handlers SIN guardar');
       
       // INVALIDAR contexto de guardado para prevenir guardados futuros
       invalidateSaveContext();
@@ -1105,54 +1281,40 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
       return;
     }
 
-    // Si cambió la imagen (pero NO el proyecto), guardar cualquier handler activo y resetear TODOS
+    // Si cambió la imagen (pero NO el proyecto), resetear TODOS los handlers
+    // para no dibujar en la imagen equivocada.
     if (prevImageId !== null && prevImageId !== currentImageId) {
-      console.log('[AnnotationCanvas] Imagen cambió');
-      
-      // Si acabamos de cambiar de proyecto, NO guardar nada
       if (justChangedProjectRef.current) {
-        console.log('[AnnotationCanvas] Acabamos de cambiar de proyecto, NO guardando');
-        justChangedProjectRef.current = false; // Reset flag
+        justChangedProjectRef.current = false;
       } else {
-        console.log('[AnnotationCanvas] Guardando handlers activos antes de cambiar imagen');
-        
-        // Guardar handlers que necesitan finish
         if (maskHandler.isActive()) {
-          console.log('[AnnotationCanvas] Guardando máscara antes de cambiar imagen');
           maskHandler.finish();
         }
-        if (keypointsHandler.isActive()) {
-          keypointsHandler.cancel();
+        // Un borrador a medias no puede guardarse ya en la imagen anterior:
+        // al menos se avisa de que se descartó.
+        if (polygonHandler.isActive() || landmarksHandler.isActive() || keypointsHandler.isActive()) {
+          toast({ title: t('canvas.draftDiscarded'), variant: 'destructive', duration: 4000 });
         }
       }
-      
-      // Resetear TODOS los handlers para evitar dibujar en imagen incorrecta
-      console.log('[AnnotationCanvas] Reseteando todos los handlers');
+
       bboxHandler.cancel();
       obbHandler.cancel();
       polygonHandler.cancel();
       landmarksHandler.cancel();
-      if (!justChangedProjectRef.current) {
-        // Solo resetear estos si no lo hicimos ya en el cambio de proyecto
-        if (maskHandler.isActive()) maskHandler.cancel();
-        if (keypointsHandler.isActive()) keypointsHandler.cancel();
-      }
-      
-      // Limpiar estados de preview en React
+      if (maskHandler.isActive()) maskHandler.cancel();
+      if (keypointsHandler.isActive()) keypointsHandler.cancel();
+
       setBboxDrawingData(null);
       setObbDrawingData(null);
     }
 
-    // Si cambió la herramienta, guardar el handler anterior
+    // Al cambiar de herramienta la máscara pintada se guarda (antes se perdía
+    // el último trazo si aún no había saltado el autoguardado). Los borradores
+    // de puntos siguen vivos: se puede pasar a pan y volver.
     if (prevTool !== null && prevTool !== activeTool) {
-      console.log('[AnnotationCanvas] Tool cambió de', prevTool, 'a', activeTool);
-      
       if (prevTool === 'mask' && maskHandler.isActive()) {
-        console.log('[AnnotationCanvas] Cancelando máscara antes de cambiar tool (sin auto-guardar)');
-        maskHandler.cancel();
+        void maskHandler.finish();
         setMaskImage(null);
-      } else if (prevTool === 'keypoints' && keypointsHandler.isActive()) {
-        keypointsHandler.cancel();
       }
     }
 
@@ -1160,19 +1322,15 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
     prevToolRef.current = activeTool;
     prevImageIdRef.current = currentImageId;
     prevProjectIdRef.current = currentProjectId;
-  }, [activeTool, konvaImage, image?.id, project?.id, bboxHandler, obbHandler, polygonHandler, keypointsHandler, landmarksHandler, maskHandler]);
+  }, [activeTool, konvaImage, image?.id, project?.id, bboxHandler, obbHandler, polygonHandler, keypointsHandler, landmarksHandler, maskHandler, toast, t]);
 
   // Inicializar handler SOLO cuando cambia el tool activo (no cuando cambia imagen/proyecto)
   useEffect(() => {
     if (!konvaImage) return;
 
-    console.log('[AnnotationCanvas] Tool cambió, inicializando handler si es necesario:', activeTool);
-    
     if (activeTool === 'keypoints' && !keypointsHandler.isActive()) {
-      console.log('[AnnotationCanvas] Inicializando keypointsHandler');
       keypointsHandler.initialize(konvaImage.width, konvaImage.height);
     } else if (activeTool === 'mask' && !maskHandler.isActive()) {
-      console.log('[AnnotationCanvas] Inicializando maskHandler');
       initializeMaskHandler();
     }
   }, [activeTool, konvaImage, initializeMaskHandler, keypointsHandler, maskHandler]);
@@ -1184,17 +1342,25 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
   }, []);
 
   // Zoom in/out
-  const handleZoomIn = useCallback(() => {
-    setStageScale(prev => Math.min(MAX_ZOOM_SCALE, prev * 1.2));
-  }, []);
+  // Zoom de los botones: alrededor del centro de la vista, no de la esquina.
+  const zoomAroundCenter = useCallback((factor: number) => {
+    const next = Math.max(MIN_ZOOM_SCALE, Math.min(MAX_ZOOM_SCALE, stageScale * factor));
+    if (next <= MIN_ZOOM_SCALE) {
+      setStageScale(next);
+      setStagePos({ x: 0, y: 0 });
+      return;
+    }
+    const cx = stageSize.width / 2;
+    const cy = stageSize.height / 2;
+    setStageScale(next);
+    setStagePos(clampStagePos({
+      x: cx - ((cx - stagePos.x) / stageScale) * next,
+      y: cy - ((cy - stagePos.y) / stageScale) * next,
+    }, next));
+  }, [stageScale, stagePos, stageSize, clampStagePos]);
 
-  const handleZoomOut = useCallback(() => {
-    setStageScale(prev => {
-      const next = Math.max(MIN_ZOOM_SCALE, prev / 1.2);
-      if (next <= MIN_ZOOM_SCALE) setStagePos({ x: 0, y: 0 });
-      return next;
-    });
-  }, []);
+  const handleZoomIn = useCallback(() => zoomAroundCenter(1.2), [zoomAroundCenter]);
+  const handleZoomOut = useCallback(() => zoomAroundCenter(1 / 1.2), [zoomAroundCenter]);
 
   useEffect(() => {
     if (!stageRef.current) return;
@@ -1210,10 +1376,9 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
   }, [activeTool]);
 
   useEffect(() => {
-    if (activeTool !== 'mask') {
-      setMaskCursor((prev) => ({ ...prev, visible: false }));
-    }
-  }, [activeTool]);
+    if (activeTool !== 'mask') moveOverlay(maskCursorRef.current, 0, 0, false);
+    if (activeTool !== 'bbox' && activeTool !== 'obb') moveOverlay(crosshairRef.current, 0, 0, false);
+  }, [activeTool, moveOverlay]);
 
   // ─── Apply CSS filters (brightness, contrast, temperature) to image layer ──
   useEffect(() => {
@@ -1282,9 +1447,36 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
   if (!konvaImage || !project) {
     return (
       <div className="flex h-full items-center justify-center">
-        <p className="text-muted-foreground">Loading...</p>
+        <p className="text-muted-foreground">{t('common.loading')}</p>
       </div>
     );
+  }
+
+  const selectedType = selectedAnnotationIds.size === 1
+    ? annotations.find(a => a.id === [...selectedAnnotationIds][0])?.type
+    : undefined;
+  const pointDraftActive =
+    (activeTool === 'polygon' && polygonHandler.isActive())
+    || (activeTool === 'landmarks' && landmarksHandler.isActive())
+    || (activeTool === 'keypoints' && keypointsHandler.isActive());
+  const anyPointDraft = polygonHandler.isActive() || landmarksHandler.isActive() || keypointsHandler.isActive();
+
+  // Ayuda contextual: qué se puede hacer ahora mismo con la herramienta activa.
+  let canvasHint: string | null = null;
+  if (!canEdit) {
+    canvasHint = t('canvas.readOnlyHint');
+  } else if (polygonHandler.isActive()) {
+    canvasHint = activeTool === 'polygon' ? t('polygon.hintDrawing') : t('polygon.hintPaused');
+  } else if (anyPointDraft) {
+    canvasHint = pointDraftActive ? t('canvas.hintPointsDrawing') : t('canvas.hintPointsPaused');
+  } else if (activeTool !== 'pan' && selectedType === 'polygon') {
+    canvasHint = t('polygon.hintEditing');
+  } else if (activeTool !== 'pan' && selectedType === 'landmarks') {
+    canvasHint = t('canvas.hintLandmarksEditing');
+  } else if (activeTool !== 'pan' && selectedType === 'keypoints') {
+    canvasHint = t('canvas.hintKeypointsEditing');
+  } else if (activeTool === 'polygon') {
+    canvasHint = t('polygon.hintIdle');
   }
 
   return (
@@ -1413,6 +1605,26 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
         </div>
       )}
 
+      {/* Ayuda contextual de la herramienta activa */}
+      {canvasHint && (
+        <div
+          className="annotix-floating text-xs"
+          style={{
+            top: '20px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            maxWidth: '60%',
+            pointerEvents: 'none',
+            textAlign: 'center',
+            color: 'var(--annotix-dark)',
+            opacity: 0.92,
+          }}
+        >
+          <i className={`fas ${canEdit ? 'fa-circle-info' : 'fa-lock'} mr-2`} style={{ color: 'var(--annotix-primary)' }}></i>
+          {canvasHint}
+        </div>
+      )}
+
       {/* Konva Stage */}
       <Stage
         ref={stageRef}
@@ -1427,23 +1639,22 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
         draggable={activeTool === 'pan'}
         onDragStart={(e) => {
           if (e.target !== e.target.getStage()) {
+            // Ctrl + arrastre dibuja encima de la anotación en vez de moverla.
+            if (e.evt?.ctrlKey && currentHandler !== null) e.target.stopDrag();
             return;
           }
           if (activeTool !== 'pan') {
             e.target.stopDrag();
           }
         }}
+        onContextMenu={(e) => e.evt.preventDefault()}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={() => {
           middlePanRef.current = null;
-          if (activeTool === 'mask') {
-            setMaskCursor((prev) => ({ ...prev, visible: false }));
-          }
-          if (activeTool === 'bbox' || activeTool === 'obb') {
-            setCrosshairPos((prev) => ({ ...prev, visible: false }));
-          }
+          moveOverlay(maskCursorRef.current, 0, 0, false);
+          moveOverlay(crosshairRef.current, 0, 0, false);
         }}
       >
         {/* Image Layer */}
@@ -1463,47 +1674,49 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
         <Layer visible={annotationsVisible}>
           {annotations.map((ann) => {
             if (hiddenAnnotationIds.has(ann.id)) return null;
-            const classInfo = project.classes.find(c => c.id === ann.classId);
-            if (!classInfo) return null;
+            // Una anotación cuya clase ya no existe se pinta en gris en vez de
+            // ocultarse: sigue en los datos y hay que poder verla para borrarla
+            // o reasignarla.
+            const classInfo = project.classes.find(c => c.id === ann.classId)
+              ?? { name: '?', color: '#999999' };
 
             const isSelected = selectedAnnotationIds.has(ann.id);
             const isDisabled = overrideAnnotations?.disabledAnnotationIds?.has(ann.id) ?? false;
             const annColor = isDisabled ? '#999999' : classInfo.color;
 
+            // Etiqueta de tamaño fijo en pantalla (no crece con el zoom) y con
+            // el ancho real del texto, también en chino, japonés o coreano.
             const renderLabel = (x: number, y: number) => {
               if (!showLabels) return null;
-              const padX = 4;
-              const padY = 2;
               const fontSize = 12;
-              const text = classInfo.name;
-              const textWidth = text.length * (fontSize * 0.6);
+              const padding = 3;
               return (
-                <Group x={x} y={y - (fontSize + padY * 2) - 2} listening={false}>
-                  <Rect
-                    width={textWidth + padX * 2}
-                    height={fontSize + padY * 2}
-                    fill={annColor}
-                    cornerRadius={3}
-                    opacity={0.9}
-                  />
-                  <Text
-                    x={padX}
-                    y={padY}
-                    text={text}
-                    fontSize={fontSize}
-                    fill="white"
-                    fontStyle="bold"
-                  />
-                </Group>
+                <Label
+                  x={x}
+                  y={y}
+                  offsetY={fontSize + padding * 2 + 2}
+                  scaleX={1 / stageScale}
+                  scaleY={1 / stageScale}
+                  opacity={0.9}
+                  listening={false}
+                >
+                  <Tag fill={annColor} cornerRadius={3} />
+                  <Text text={classInfo.name} fontSize={fontSize} padding={padding} fill="white" fontStyle="bold" />
+                </Label>
               );
             };
+            const canEditThis = canEdit && activeTool !== 'pan' && isSelected && !isDisabled;
             const commonProps = {
               scale,
               imageOffset,
               color: annColor,
               isSelected,
-              listening: activeTool !== 'mask',
+              // Con un borrador de puntos a medias los clics atraviesan las
+              // anotaciones: se puede poner un punto encima de otra.
+              listening: activeTool !== 'mask' && !pointDraftActive,
               onClick: (e?: KonvaEventObject<MouseEvent>) => {
+                // Ctrl + clic es dibujar encima, no seleccionar.
+                if (e?.evt?.ctrlKey && currentHandler !== null) return;
                 const shiftKey = e?.evt?.shiftKey ?? false;
                 selectAnnotation(ann.id, shiftKey);
               },
@@ -1527,7 +1740,7 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
                       id={'ann-' + ann.id}
                       data={bboxData}
                       {...commonProps}
-                      draggable={activeTool !== 'pan' && isSelected && !isDisabled}
+                      draggable={canEditThis}
                       onDragEnd={(e) => handleAnnotationDragEnd(ann.id, e)}
                       onTransformEnd={(e) => handleAnnotationTransform(ann.id, e)}
                     />
@@ -1590,7 +1803,7 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
                       id={'ann-' + ann.id}
                       data={obbData}
                       {...commonProps}
-                      draggable={activeTool !== 'pan' && isSelected}
+                      draggable={canEditThis}
                       onDragEnd={(e) => handleOBBDragEnd(ann.id, e)}
                       onTransformEnd={(e) => handleOBBTransform(ann.id, e)}
                     />
@@ -1604,31 +1817,22 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
 
               case 'polygon': {
                 const polyData = ann.data as PolygonData;
-                const minX = polyData.points.length ? Math.min(...polyData.points.map(p => p.x)) : 0;
-                const minY = polyData.points.length ? Math.min(...polyData.points.map(p => p.y)) : 0;
+                const { x: minX, y: minY } = topLeft(polyData.points);
                 return (
                   <React.Fragment key={ann.id}>
                     <PolygonRenderer
                       id={'ann-' + ann.id}
                       data={polyData}
                       {...commonProps}
-                      draggable={activeTool !== 'pan' && isSelected}
-                      onDragEnd={(e) => {
-                        const group = e.target;
-                        const dx = group.x() / scale;
-                        const dy = group.y() / scale;
-                        const updatedPoints = polyData.points.map(p => ({
-                          x: p.x + dx,
-                          y: p.y + dy
-                        }));
+                      draggable={canEditThis}
+                      editable={canEditThis}
+                      stageScale={stageScale}
+                      bounds={{ width: konvaImage.width, height: konvaImage.height }}
+                      onPointsChange={(points) => {
                         updateAnnotation(ann.id, {
-                          data: {
-                            points: updatedPoints,
-                            closed: true,
-                          }
+                          data: { points, closed: true },
+                          ...(ann.source === 'ai' ? { source: 'user' as const, confidence: undefined } : {}),
                         });
-                        group.x(0);
-                        group.y(0);
                       }}
                     />
                     {renderLabel(minX * scale + imageOffset.x, minY * scale + imageOffset.y)}
@@ -1642,8 +1846,18 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
                 return (
                   <React.Fragment key={ann.id}>
                     <KeypointsRenderer
+                      id={'ann-' + ann.id}
                       data={kpData}
                       {...commonProps}
+                      editable={canEditThis}
+                      stageScale={stageScale}
+                      bounds={{ width: konvaImage.width, height: konvaImage.height }}
+                      onPointsChange={(points) => {
+                        updateAnnotation(ann.id, {
+                          data: { ...kpData, points },
+                          ...(ann.source === 'ai' ? { source: 'user' as const, confidence: undefined } : {}),
+                        });
+                      }}
                     />
                     {anchor && renderLabel(anchor.x * scale + imageOffset.x, anchor.y * scale + imageOffset.y)}
                   </React.Fragment>
@@ -1656,8 +1870,18 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
                 return (
                   <React.Fragment key={ann.id}>
                     <LandmarksRenderer
+                      id={'ann-' + ann.id}
                       data={lmData}
                       {...commonProps}
+                      editable={canEditThis}
+                      stageScale={stageScale}
+                      bounds={{ width: konvaImage.width, height: konvaImage.height }}
+                      onPointsChange={(points) => {
+                        updateAnnotation(ann.id, {
+                          data: { points },
+                          ...(ann.source === 'ai' ? { source: 'user' as const, confidence: undefined } : {}),
+                        });
+                      }}
                     />
                     {anchor && renderLabel(anchor.x * scale + imageOffset.x, anchor.y * scale + imageOffset.y)}
                   </React.Fragment>
@@ -1683,49 +1907,23 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
           })}
 
           {/* Drawing previews for active tools */}
-          {activeTool === 'polygon' && polygonHandler.isActive() && (
-            <>
-              {polygonHandler.getPoints().length >= 2 && (
-                <Line
-                  points={polygonHandler.getPoints().flatMap(p => [
-                    p.x * scale + imageOffset.x,
-                    p.y * scale + imageOffset.y
-                  ])}
-                  stroke={classColor}
-                  strokeWidth={2}
-                  dash={[10, 5]}
-                />
-              )}
+          {/* El borrador del polígono se ve con cualquier herramienta (pan incluido) */}
+          <PolygonDraftRenderer
+            points={polygonHandler.getPoints()}
+            cursor={polygonHandler.getCursor()}
+            scale={scale}
+            imageOffset={imageOffset}
+            stageScale={stageScale}
+            color={classColor}
+            interactive={activeTool === 'polygon' && canEdit}
+            canClose={polygonHandler.canFinish()}
+            bounds={{ width: konvaImage.width, height: konvaImage.height }}
+            onMovePoint={(index, point) => polygonHandler.movePoint(index, point)}
+            onRemovePoint={(index) => polygonHandler.removePoint(index)}
+            onClose={() => { void polygonHandler.finish(); }}
+          />
 
-              {polygonHandler.getPoints().map((point, idx) => (
-                <Circle
-                  key={`poly-point-${idx}`}
-                  x={point.x * scale + imageOffset.x}
-                  y={point.y * scale + imageOffset.y}
-                  radius={5}
-                  fill={classColor}
-                  stroke="white"
-                  strokeWidth={1}
-                />
-              ))}
-
-              {polygonHandler.getPoints().length >= 2 && (
-                <Line
-                  points={[
-                    polygonHandler.getPoints()[polygonHandler.getPoints().length - 1].x * scale + imageOffset.x,
-                    polygonHandler.getPoints()[polygonHandler.getPoints().length - 1].y * scale + imageOffset.y,
-                    polygonHandler.getPoints()[0].x * scale + imageOffset.x,
-                    polygonHandler.getPoints()[0].y * scale + imageOffset.y,
-                  ]}
-                  stroke={classColor}
-                  strokeWidth={1}
-                  dash={[5, 5]}
-                />
-              )}
-            </>
-          )}
-
-          {activeTool === 'keypoints' && keypointsHandler.isActive() && (
+          {keypointsHandler.isActive() && (
             <>
               {(() => {
                 const preset = skeletonPresets[keypointsHandler.getSkeletonType()];
@@ -1766,21 +1964,21 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
             </>
           )}
 
-          {activeTool === 'landmarks' && landmarksHandler.isActive() && (
-            <>
-              {landmarksHandler.getLandmarks().map((lm, idx) => (
-                <Circle
-                  key={`temp-lm-${idx}`}
-                  x={lm.x * scale + imageOffset.x}
-                  y={lm.y * scale + imageOffset.y}
-                  radius={5}
-                  fill={classColor}
-                  stroke="white"
-                  strokeWidth={2}
-                />
-              ))}
-            </>
-          )}
+          <PolygonDraftRenderer
+            linked={false}
+            points={landmarksHandler.getLandmarks()}
+            cursor={null}
+            scale={scale}
+            imageOffset={imageOffset}
+            stageScale={stageScale}
+            color={classColor}
+            interactive={activeTool === 'landmarks' && canEdit}
+            canClose={false}
+            bounds={{ width: konvaImage.width, height: konvaImage.height }}
+            onMovePoint={(index, point) => landmarksHandler.movePoint(index, point)}
+            onRemovePoint={(index) => landmarksHandler.removePoint(index)}
+            onClose={() => {}}
+          />
 
           {/* Mask drawing preview - show while drawing or when switching tools */}
           {maskImage && (
@@ -1795,32 +1993,31 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
             />
           )}
 
-          {activeTool === 'mask' && maskCursor.visible && (
-            maskBrushShape === 'circle' ? (
+          {/* Cursor del pincel: lo mueve handleMouseMove sobre el nodo, sin estado */}
+          <Group ref={maskCursorRef} visible={false} listening={false}>
+            {maskBrushShape === 'circle' ? (
               <Circle
-                x={maskCursor.x}
-                y={maskCursor.y}
                 radius={(maskBrushSize * scale) / 2}
                 stroke={classColor}
                 strokeWidth={maskEraseMode ? 2.5 : 2}
+                strokeScaleEnabled={false}
                 dash={maskEraseMode ? [6, 4] : undefined}
                 fill={maskEraseMode ? 'transparent' : `${classColor}55`}
-                listening={false}
               />
             ) : (
               <Rect
-                x={maskCursor.x - (maskBrushSize * scale) / 2}
-                y={maskCursor.y - (maskBrushSize * scale) / 2}
+                x={-(maskBrushSize * scale) / 2}
+                y={-(maskBrushSize * scale) / 2}
                 width={maskBrushSize * scale}
                 height={maskBrushSize * scale}
                 stroke={classColor}
                 strokeWidth={maskEraseMode ? 2.5 : 2}
+                strokeScaleEnabled={false}
                 dash={maskEraseMode ? [6, 4] : undefined}
                 fill={maskEraseMode ? 'transparent' : `${classColor}55`}
-                listening={false}
               />
-            )
-          )}
+            )}
+          </Group>
 
           {activeTool === 'bbox' && bboxDrawingData && (
             <Rect
@@ -1846,27 +2043,25 @@ export function AnnotationCanvas({ overrideAnnotations, videoFrameInfo }: Annota
             />
           )}
 
-          {/* Crosshair para herramientas de dibujo de cajas */}
-          {(activeTool === 'bbox' || activeTool === 'obb') && crosshairPos.visible && (
-            <>
-              <Line
-                points={[crosshairPos.x, -10000, crosshairPos.x, 10000]}
-                stroke={classColor}
-                strokeWidth={0.5}
-                opacity={0.5}
-                dash={[6, 4]}
-                listening={false}
-              />
-              <Line
-                points={[-10000, crosshairPos.y, 10000, crosshairPos.y]}
-                stroke={classColor}
-                strokeWidth={0.5}
-                opacity={0.5}
-                dash={[6, 4]}
-                listening={false}
-              />
-            </>
-          )}
+          {/* Cruz para las herramientas de cajas: también se mueve sin estado */}
+          <Group ref={crosshairRef} visible={false} listening={false}>
+            <Line
+              points={[0, -10000, 0, 10000]}
+              stroke={classColor}
+              strokeWidth={1}
+              strokeScaleEnabled={false}
+              opacity={0.5}
+              dash={[6, 4]}
+            />
+            <Line
+              points={[-10000, 0, 10000, 0]}
+              stroke={classColor}
+              strokeWidth={1}
+              strokeScaleEnabled={false}
+              opacity={0.5}
+              dash={[6, 4]}
+            />
+          </Group>
         </Layer>
 
         {/* SAM overlay (debajo del Transformer, encima de anotaciones) */}

@@ -1,6 +1,7 @@
 import type { BaseHandler, MouseEventData, Point } from '../types/handlers';
 import type { Annotation, KeypointsData } from '@/lib/db';
 import { skeletonPresets } from '../data/skeletonPresets';
+import { clampPoint, type ImageBounds } from '../utils/bounds';
 
 interface KeypointData extends Point {
   visible: boolean;
@@ -12,7 +13,8 @@ export class KeypointsHandler implements BaseHandler {
   private selectedKeypointIndex: number | null = null;
   private isDragging: boolean = false;
   private onPreviewUpdate: (() => void) | null = null;
-  private readonly selectionRadius: number = 20;
+  private selectionRadius: number = 20;
+  private bounds: ImageBounds | null = null;
 
   constructor(
     private activeClassId: number | null,
@@ -30,6 +32,15 @@ export class KeypointsHandler implements BaseHandler {
 
   setPreviewUpdateCallback(callback: () => void): void {
     this.onPreviewUpdate = callback;
+  }
+
+  /** Radio para agarrar un punto, en píxeles de imagen; el canvas lo ajusta al zoom. */
+  setSelectionRadius(radius: number): void {
+    this.selectionRadius = radius;
+  }
+
+  setBounds(width: number, height: number): void {
+    this.bounds = { width, height };
   }
 
   private notifyPreviewUpdate(): void {
@@ -88,8 +99,7 @@ export class KeypointsHandler implements BaseHandler {
       this.keypoints = [
         ...this.keypoints,
         {
-          x: event.imageX,
-          y: event.imageY,
+          ...clampPoint({ x: event.imageX, y: event.imageY }, this.bounds),
           visible: true,
           name: nextName,
         },
@@ -106,18 +116,23 @@ export class KeypointsHandler implements BaseHandler {
 
     this.keypoints = this.keypoints.map((kp, idx) => {
       if (idx !== this.selectedKeypointIndex) return kp;
-      return {
-        ...kp,
-        x: event.imageX,
-        y: event.imageY,
-      };
+      return { ...kp, ...clampPoint({ x: event.imageX, y: event.imageY }, this.bounds) };
     });
 
     this.notifyPreviewUpdate();
   }
 
-  onMouseUp(_event: MouseEventData): void {
+  onMouseUp(_event?: MouseEventData): void {
     this.isDragging = false;
+  }
+
+  /** Quita el último punto colocado: los puntos van en el orden del esqueleto. */
+  removeLastPoint(): void {
+    if (this.keypoints.length === 0) return;
+    this.keypoints = this.keypoints.slice(0, -1);
+    this.selectedKeypointIndex = null;
+    this.isDragging = false;
+    this.notifyPreviewUpdate();
   }
 
   async finish(): Promise<void> {

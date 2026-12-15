@@ -1,5 +1,6 @@
 import type { BaseHandler, MouseEventData, DrawingState, RectDrawingData } from '../types/handlers';
 import type { Annotation, OBBData } from '@/lib/db';
+import { clampPoint, type ImageBounds } from '../utils/bounds';
 
 export class OBBHandler implements BaseHandler {
   private drawingState: DrawingState<RectDrawingData> = {
@@ -7,7 +8,8 @@ export class OBBHandler implements BaseHandler {
     data: null,
   };
   private onDrawingDataUpdate: ((data: RectDrawingData | null) => void) | null = null;
-  private isValid: boolean = true;
+  private bounds: ImageBounds | null = null;
+  private minSize = 5;
 
   constructor(
     private activeClassId: number | null,
@@ -26,73 +28,67 @@ export class OBBHandler implements BaseHandler {
     this.onAddAnnotation = callback;
   }
 
+  /** Tamaño de la imagen: la caja se dibuja dentro de ella. */
+  setBounds(width: number, height: number): void {
+    this.bounds = { width, height };
+  }
+
+  /** Lado mínimo en píxeles de imagen; el canvas lo ajusta según el zoom. */
+  setMinSize(size: number): void {
+    this.minSize = size;
+  }
+
   onMouseDown(event: MouseEventData): void {
     if (this.activeClassId === null) return;
 
-    this.isValid = true; // Revalidar al empezar nuevo dibujo
-
+    const start = clampPoint({ x: event.imageX, y: event.imageY }, this.bounds);
     this.drawingState = {
       isDrawing: true,
-      data: {
-        startX: event.imageX,
-        startY: event.imageY,
-        width: 0,
-        height: 0,
-      },
+      data: { startX: start.x, startY: start.y, width: 0, height: 0 },
     };
   }
 
   onMouseMove(event: MouseEventData): void {
     if (!this.drawingState.isDrawing || !this.drawingState.data) return;
 
+    const end = clampPoint({ x: event.imageX, y: event.imageY }, this.bounds);
     this.drawingState.data = {
       ...this.drawingState.data,
-      width: event.imageX - this.drawingState.data.startX,
-      height: event.imageY - this.drawingState.data.startY,
+      width: end.x - this.drawingState.data.startX,
+      height: end.y - this.drawingState.data.startY,
     };
 
-    if (this.onDrawingDataUpdate) {
-      this.onDrawingDataUpdate(this.drawingState.data);
-    }
+    this.onDrawingDataUpdate?.(this.drawingState.data);
   }
 
-  onMouseUp(_event: MouseEventData): void {
+  onMouseUp(_event?: MouseEventData): void {
     if (!this.drawingState.isDrawing || !this.drawingState.data || this.activeClassId === null) {
       this.drawingState.isDrawing = false;
-      if (this.onDrawingDataUpdate) {
-        this.onDrawingDataUpdate(null);
-      }
+      this.onDrawingDataUpdate?.(null);
       return;
     }
 
     const { startX, startY, width, height } = this.drawingState.data;
 
-    if (Math.abs(width) > 5 && Math.abs(height) > 5) {
-      const centerX = startX + width / 2;
-      const centerY = startY + height / 2;
-
+    if (Math.abs(width) > this.minSize && Math.abs(height) > this.minSize) {
       const obbData: OBBData = {
-        x: centerX,
-        y: centerY,
+        x: startX + width / 2,
+        y: startY + height / 2,
         width: Math.abs(width),
         height: Math.abs(height),
         rotation: 0,
       };
 
-      const annotation: Annotation = {
+      this.onAddAnnotation({
         id: crypto.randomUUID(),
         type: 'obb',
         classId: this.activeClassId,
         data: obbData,
-      };
-
-      this.onAddAnnotation(annotation);
+      });
     }
 
     this.drawingState = { isDrawing: false, data: null };
-    if (this.onDrawingDataUpdate) {
-      this.onDrawingDataUpdate(null);
-    }
+    this.onDrawingDataUpdate?.(null);
   }
 
   isActive(): boolean {

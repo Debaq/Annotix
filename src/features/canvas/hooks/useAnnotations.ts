@@ -97,7 +97,13 @@ let _undoRedoInProgress = false;
 
 function fingerprint(anns: Annotation[] | undefined): string {
   if (!anns || anns.length === 0) return '';
-  return `${anns.length}:${anns[0]?.id || ''}:${anns[anns.length - 1]?.id || ''}`;
+  // La marca de tiempo más reciente detecta cambios de geometría o de clase
+  // hechos fuera (otro par, el servidor MCP) que no alteran los ids.
+  let latest = 0;
+  for (const a of anns) {
+    if (a.updatedAt && a.updatedAt > latest) latest = a.updatedAt;
+  }
+  return `${anns.length}:${anns[0]?.id || ''}:${anns[anns.length - 1]?.id || ''}:${latest}`;
 }
 
 export function useAnnotations() {

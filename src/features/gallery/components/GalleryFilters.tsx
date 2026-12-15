@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useInferenceConfigStore } from '../../inference/store/inferenceConfigStore';
 import { InferenceLogModal } from '../../inference/components/InferenceLogModal';
 import { InferencePanel } from '../../inference/components/InferencePanel';
 import { useTranslation } from 'react-i18next';
@@ -48,11 +49,12 @@ export function GalleryFilters() {
 
   const handleInferAll = useCallback(async () => {
     if (!currentProjectId || !selectedModel || images.length === 0) return;
+    const inferenceConfig = useInferenceConfigStore.getState();
     const config: InferenceConfig = {
-      confidenceThreshold: 0.25,
+      confidenceThreshold: inferenceConfig.confidence,
       inputSize: selectedModel.inputSize || null,
-      device: 'cpu',
-      iouThreshold: 0.45,
+      device: inferenceConfig.device,
+      iouThreshold: inferenceConfig.iouThreshold,
     };
     const imageIds = images.map((img) => img.id).filter((id): id is string => !!id);
     setBatchTotal(imageIds.length);

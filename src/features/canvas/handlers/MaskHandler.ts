@@ -14,6 +14,7 @@ export class MaskHandler implements BaseHandler {
   private maxBrushSize: number = 100;
   private eraseMode: boolean = false;
   private maskImage: MaskPreviewImage | null = null;
+  private staleBitmap: MaskPreviewImage | null = null;
   private onMaskImageUpdate: ((img: MaskPreviewImage | null) => void) | null = null;
   private onDirtyChange: ((dirty: boolean) => void) | null = null;
   private drawingClassId: number | null = null;
@@ -251,11 +252,20 @@ export class MaskHandler implements BaseHandler {
         bitmap.close();
         return;
       }
+      // Se libera el bitmap de hace dos generaciones: el inmediatamente
+      // anterior puede seguir pintándose hasta que React entregue el nuevo.
+      this.closeStaleBitmap();
+      this.staleBitmap = this.maskImage;
       this.maskImage = bitmap;
       if (this.onMaskImageUpdate) {
         this.onMaskImageUpdate(bitmap);
       }
     });
+  }
+
+  private closeStaleBitmap(): void {
+    if (this.staleBitmap && 'close' in this.staleBitmap) this.staleBitmap.close();
+    this.staleBitmap = null;
   }
 
   async finish(): Promise<void> {
@@ -323,6 +333,7 @@ export class MaskHandler implements BaseHandler {
       this.rafId = 0;
     }
     this.bitmapVersion++;
+    this.closeStaleBitmap();
     this.canvas = null;
     this.ctx = null;
     this.isDragging = false;

@@ -39,6 +39,7 @@ export function BBoxRenderer({
       fill={color + '20'}
       stroke={color}
       strokeWidth={2}
+      strokeScaleEnabled={false}
       draggable={draggable}
       listening={listening}
       onClick={onClick}

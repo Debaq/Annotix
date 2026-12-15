@@ -1,5 +1,6 @@
 import type { BaseHandler, MouseEventData, DrawingState, RectDrawingData, TransformedBox } from '../types/handlers';
 import type { Annotation, BBoxData } from '@/lib/db';
+import { clampPoint, type ImageBounds } from '../utils/bounds';
 
 export class BBoxHandler implements BaseHandler {
   private drawingState: DrawingState<RectDrawingData> = {
@@ -7,21 +8,19 @@ export class BBoxHandler implements BaseHandler {
     data: null,
   };
   private onDrawingDataUpdate: ((data: RectDrawingData | null) => void) | null = null;
-  private isValid: boolean = true;
+  private bounds: ImageBounds | null = null;
+  private minSize = 5;
 
   constructor(
     private activeClassId: number | null,
     private onAddAnnotation: (annotation: Annotation) => void
-  ) {
-    console.log('[BBoxHandler] NUEVO HANDLER CREADO con classId:', activeClassId);
-  }
+  ) {}
 
   setDrawingDataUpdateCallback(callback: (data: RectDrawingData | null) => void): void {
     this.onDrawingDataUpdate = callback;
   }
 
   updateActiveClassId(classId: number | null): void {
-    console.log('[BBoxHandler] Actualizando classId:', this.activeClassId, '->', classId);
     this.activeClassId = classId;
   }
 
@@ -29,55 +28,48 @@ export class BBoxHandler implements BaseHandler {
     this.onAddAnnotation = callback;
   }
 
+  /** Tamaño de la imagen: la caja no puede salirse de ella. */
+  setBounds(width: number, height: number): void {
+    this.bounds = { width, height };
+  }
+
+  /** Lado mínimo en píxeles de imagen; el canvas lo ajusta según el zoom. */
+  setMinSize(size: number): void {
+    this.minSize = size;
+  }
+
   onMouseDown(event: MouseEventData): void {
     if (this.activeClassId === null) return;
-    console.log('[BBoxHandler] onMouseDown en:', { x: event.imageX, y: event.imageY, classId: this.activeClassId });
 
-    this.isValid = true; // Revalidar al empezar nuevo dibujo
-
+    const start = clampPoint({ x: event.imageX, y: event.imageY }, this.bounds);
     this.drawingState = {
       isDrawing: true,
-      data: {
-        startX: event.imageX,
-        startY: event.imageY,
-        width: 0,
-        height: 0,
-      },
+      data: { startX: start.x, startY: start.y, width: 0, height: 0 },
     };
   }
 
   onMouseMove(event: MouseEventData): void {
     if (!this.drawingState.isDrawing || !this.drawingState.data) return;
-    if (!this.isValid) {
-      console.log('[BBoxHandler] onMouseUp - handler invalidado, cancelando guardado');
-      this.cancel();
-      return;
-    }
+
+    const end = clampPoint({ x: event.imageX, y: event.imageY }, this.bounds);
     this.drawingState.data = {
       ...this.drawingState.data,
-      width: event.imageX - this.drawingState.data.startX,
-      height: event.imageY - this.drawingState.data.startY,
+      width: end.x - this.drawingState.data.startX,
+      height: end.y - this.drawingState.data.startY,
     };
 
-    // Notificar al componente React que los datos han cambiado
-    if (this.onDrawingDataUpdate) {
-      this.onDrawingDataUpdate(this.drawingState.data);
-    }
+    this.onDrawingDataUpdate?.(this.drawingState.data);
   }
 
-  onMouseUp(_event: MouseEventData): void {
+  onMouseUp(_event?: MouseEventData): void {
     if (!this.drawingState.isDrawing || !this.drawingState.data || this.activeClassId === null) {
-      console.log('[BBoxHandler] onMouseUp - no hay dibujo o sin clase activa');
       this.drawingState.isDrawing = false;
-      if (this.onDrawingDataUpdate) {
-        this.onDrawingDataUpdate(null);
-      }
+      this.onDrawingDataUpdate?.(null);
       return;
     }
 
     const { startX, startY, width, height } = this.drawingState.data;
 
-    // Normalize bbox
     const normalizedBbox: BBoxData = {
       x: width < 0 ? startX + width : startX,
       y: height < 0 ? startY + height : startY,
@@ -85,25 +77,17 @@ export class BBoxHandler implements BaseHandler {
       height: Math.abs(height),
     };
 
-    // Minimum size threshold
-    const minSize = 5;
-    console.log('[BBoxHandler] onMouseUp - normalizedBBox:', normalizedBbox, 'minSize:', minSize);
-    if (normalizedBbox.width > minSize && normalizedBbox.height > minSize) {
-      const annotation: Annotation = {
+    if (normalizedBbox.width > this.minSize && normalizedBbox.height > this.minSize) {
+      this.onAddAnnotation({
         id: crypto.randomUUID(),
         type: 'bbox',
         classId: this.activeClassId,
         data: normalizedBbox,
-      };
-
-      console.log('[BBoxHandler] Guardando bbox:', annotation);
-      this.onAddAnnotation(annotation);
+      });
     }
 
     this.drawingState = { isDrawing: false, data: null };
-    if (this.onDrawingDataUpdate) {
-      this.onDrawingDataUpdate(null);
-    }
+    this.onDrawingDataUpdate?.(null);
   }
 
   onAnnotationDragEnd(_annotationId: string, _data: { x: number; y: number; width: number; height: number }): void {

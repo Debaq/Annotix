@@ -1,4 +1,5 @@
 import { ReactNode, useState, useCallback, useMemo } from 'react';
+import { useInferenceConfigStore } from '../store/inferenceConfigStore';
 import { useStudyStep } from '../../study/useStudyStep';
 import { useTranslation } from 'react-i18next';
 import { Separator } from '@/components/ui/separator';
@@ -35,9 +36,7 @@ export function InferencePanel({ trigger, project }: InferencePanelProps) {
 
   const projectId = project?.id || null;
 
-  const [confidence, setConfidence] = useState(0.25);
-  const [iouThreshold, setIouThreshold] = useState(0.45);
-  const [device, setDevice] = useState('cpu');
+  const { confidence, iouThreshold, device, setConfidence, setIouThreshold, setDevice } = useInferenceConfigStore();
 
   const {
     models,

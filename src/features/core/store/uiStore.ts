@@ -1,5 +1,6 @@
 // src/features/core/store/uiStore.ts
 import { create } from 'zustand';
+import { runBeforeImageChange } from './beforeImageChange';
 import { persist } from 'zustand/middleware';
 import { markToolSelected } from '../../study/studySession';
 import { modalityForTool } from '../../study/modality';
@@ -147,7 +148,10 @@ export const useUIStore = create<UIState>()(
           })
         };
       }),
-      setCurrentImageId: (id) => set({ currentImageId: id }),
+      setCurrentImageId: (id) => {
+        if (id !== useUIStore.getState().currentImageId) runBeforeImageChange();
+        set({ currentImageId: id });
+      },
       setCurrentTimeSeriesId: (id) => set({ currentTimeSeriesId: id }),
       setCurrentVideoId: (id) => set({ currentVideoId: id, currentFrameIndex: 0 }),
       setCurrentAudioId: (id) => set({ currentAudioId: id }),
