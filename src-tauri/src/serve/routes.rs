@@ -323,7 +323,7 @@ async fn get_image_file(
     Ok((
         [
             (header::CONTENT_TYPE, mime),
-            (header::CACHE_CONTROL, "public, max-age=3600".to_string()),
+            (header::CACHE_CONTROL, "private, no-store".to_string()),
         ],
         bytes,
     ))
@@ -357,6 +357,40 @@ mod seguridad_tests {
             Path::new("/p/thumbnails/1b4e28ba-2fa1-11d2.jpg")
         );
     }
+
+    fn anotacion(id: &str, x: f64) -> super::AnnotationEntry {
+        serde_json::from_value(serde_json::json!({
+            "id": id, "type": "bbox", "classId": 0,
+            "data": { "x": x, "y": 0, "width": 1, "height": 1 },
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn el_cliente_remoto_no_fija_la_procedencia() {
+        let mut ia = anotacion("a", 1.0);
+        ia.source = "ai".into();
+        ia.origin = Some("model".into());
+        ia.model_id = Some("m1".into());
+        ia.review = Some("unreviewed".into());
+
+        // Llega la misma predicción "aceptada" por el cliente, movida, y un
+        // trazo nuevo que dice venir de un modelo.
+        let mut movida = anotacion("a", 5.0);
+        movida.review = Some("accepted".into());
+        let mut nueva = anotacion("b", 2.0);
+        nueva.source = "ai".into();
+        nueva.origin = Some("model".into());
+        nueva.review = Some("accepted".into());
+
+        let out = super::fijar_procedencia_remota(&[ia], vec![movida, nueva], 10.0);
+        assert_eq!(out[0].origin.as_deref(), Some("model"));
+        assert_eq!(out[0].model_id.as_deref(), Some("m1"));
+        assert_eq!(out[0].review.as_deref(), Some("corrected"));
+        assert_eq!(out[1].origin.as_deref(), Some("manual"));
+        assert_eq!(out[1].source, "user");
+        assert_eq!(out[1].review, None);
+    }
 }
 
 // ─── GET /api/projects/{project_id}/images/{image_id}/thumbnail ─────────────
@@ -381,7 +415,7 @@ async fn get_image_thumbnail(
         return Ok((
             [
                 (header::CONTENT_TYPE, "image/jpeg".to_string()),
-                (header::CACHE_CONTROL, "public, max-age=3600".to_string()),
+                (header::CACHE_CONTROL, "private, no-store".to_string()),
             ],
             bytes,
         ));
@@ -397,7 +431,7 @@ async fn get_image_thumbnail(
     Ok((
         [
             (header::CONTENT_TYPE, mime_from_path(&path)),
-            (header::CACHE_CONTROL, "public, max-age=3600".to_string()),
+            (header::CACHE_CONTROL, "private, no-store".to_string()),
         ],
         bytes,
     ))
@@ -453,9 +487,29 @@ async fn save_annotations(
         image_id
     );
 
+    // El cliente remoto manda anotaciones completas. La procedencia (de dónde
+    // salió cada una y si se revisó) la decide el servidor: si no, un cliente
+    // podía hacer pasar un trazo propio por una predicción aceptada y falsear
+    // lo que reporta el contrato de modelo.
+    let existentes = state
+        .app_state()
+        .with_project(&project_id, |pf| {
+            pf.images
+                .iter()
+                .find(|i| i.id == image_id)
+                .map(|i| i.annotations.clone())
+        })
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?
+        .ok_or((StatusCode::NOT_FOUND, "Imagen no encontrada".to_string()))?;
+    let anotaciones = fijar_procedencia_remota(
+        &existentes,
+        parsed.annotations,
+        crate::store::images::js_timestamp_pub(),
+    );
+
     state
         .app_state()
-        .save_annotations(&project_id, &image_id, &parsed.annotations)
+        .save_annotations(&project_id, &image_id, &anotaciones)
         .map(|_| ())
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
@@ -475,6 +529,61 @@ async fn save_annotations(
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
+
+/// Toma la procedencia de las anotaciones que ya existen y marca como manuales
+/// las nuevas. Editar la geometría o la clase de una predicción la deja como
+/// `corrected`, igual que en el canvas.
+fn fijar_procedencia_remota(
+    existentes: &[AnnotationEntry],
+    entrantes: Vec<AnnotationEntry>,
+    ahora: f64,
+) -> Vec<AnnotationEntry> {
+    entrantes
+        .into_iter()
+        .map(|mut a| {
+            match existentes.iter().find(|e| e.id == a.id) {
+                Some(e) => {
+                    let cambiada = e.data != a.data || e.class_id != a.class_id;
+                    a.source = e.source.clone();
+                    a.confidence = e.confidence;
+                    a.model_class_name = e.model_class_name.clone();
+                    a.created_by = e.created_by.clone();
+                    a.track_id = e.track_id.clone();
+                    a.origin = e.origin.clone();
+                    a.model_id = e.model_id.clone();
+                    a.review = e.review.clone();
+                    a.reviewed_by = e.reviewed_by.clone();
+                    a.reviewed_at = e.reviewed_at;
+                    a.created_at = e.created_at;
+                    a.updated_at = e.updated_at;
+                    if cambiada {
+                        a.updated_at = Some(ahora);
+                        if e.origen() == "model" {
+                            a.review = Some("corrected".to_string());
+                            a.reviewed_by = None;
+                            a.reviewed_at = Some(ahora);
+                        }
+                    }
+                }
+                None => {
+                    a.source = "user".to_string();
+                    a.confidence = None;
+                    a.model_class_name = None;
+                    a.created_by = None;
+                    a.track_id = None;
+                    a.origin = Some("manual".to_string());
+                    a.model_id = None;
+                    a.review = None;
+                    a.reviewed_by = None;
+                    a.reviewed_at = None;
+                    a.created_at = Some(ahora);
+                    a.updated_at = None;
+                }
+            }
+            a
+        })
+        .collect()
+}
 
 fn mime_from_path(path: &std::path::Path) -> String {
     match path
