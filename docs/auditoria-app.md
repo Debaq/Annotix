@@ -24,22 +24,22 @@ Fecha: 2026-12-15. Versión auditada: 2.11.0 más los commits `6c2c173` y `8eb9e
 
 Varios hallazgos aparecen en dos informes (el id de clase reutilizado, el hilo de nube, el alcance de Tauri, las claves de nube), así que el número de problemas distintos es algo menor que 195.
 
-## Estado de la reparación (2026-12-15, sin commitear)
+## Estado de la reparación (2026-12-15)
 
-Qué se comprobó: `cargo test --lib` (636 pasan, 0 fallan, 37 ignorados que necesitan Python), `tsc --noEmit`, `eslint src --max-warnings 0` y `pnpm build`. **Nada se probó con la app en marcha**, ni P2P entre dos máquinas, ni un entrenamiento real, ni un DICOM o NIfTI de hospital.
+Qué se comprobó: `cargo test --lib` (645 pasan, 0 fallan, 37 ignorados que necesitan Python; en este equipo hace falta `OPENSSL_LIB_DIR=/usr/lib/openssl-3 OPENSSL_INCLUDE_DIR=/usr/include/openssl-3` porque el sistema trae OpenSSL 4), `tsc --noEmit`, `eslint src --max-warnings 0` y `pnpm build`. **Nada se probó con la app en marcha**, ni P2P entre dos máquinas, ni un entrenamiento real, ni un DICOM o NIfTI de hospital.
 
 Los números son los de cada informe. «Parcial» quiere decir que una parte del hallazgo sigue abierta.
 
 | Informe | Reparado | Parcial | Sin reparar |
 |---|---|---|---|
 | 01 Entrenamiento | 1–8 (tarea de segmentación por instancias, trabajos huérfanos, cancelación y sondeo en nube, nombres de imagen repetidos, un solo traductor de configuración, doble aumentación, barajado), 9 | 14 (comillas en `data.yaml`; los nombres de clase siguen usándose como carpeta en clasificación) | 10–13, 15–25 |
-| 02 Almacenamiento | 1, 2, 3, 4, 6, 13, 16, 21 | 5 (falta `save_tts_recording`), 10 (hay `sync_all`; no hay copia `.bak`) | 7, 8, 9, 11, 12, 14, 15, 17–20, 22 |
+| 02 Almacenamiento | 1, 2, 3, 4, 5, 6, 13, 15, 16, 21 | 10 (hay `sync_all`; no hay copia `.bak`) | 7, 8, 9, 11, 12, 14, 17–20, 22 |
 | 03 P2P | 2, 14, 15, 21 | — | 1, 3–13, 16–20, 22, 23 |
-| 04 Inferencia y SAM | 1, 3, 4, 7 | 2 (sin `eval` ni inyección; el `.pt` sigue siendo pickle sin validar), 5 (ONNX con CLAHE/fundus se rechaza con un error que manda al `.pt`; no se implementó el preprocesado en ONNX) | 6 (letterbox), 8–25 |
+| 04 Inferencia y SAM | 1, 3, 4, 6, 7, 9, 15, 17, 19, 21, 23 | 2 (sin `eval` ni inyección; el `.pt` sigue siendo pickle sin validar), 5 (ONNX con CLAHE/fundus se rechaza con un error que manda al `.pt`; no se implementó el preprocesado en ONNX), 8 (dimensiones del buffer descifrado; falta la orientación EXIF, que no aplica nadie en la app; el `.pt` sigue sin leer imágenes cifradas), 10 (caché privada y procedencia fijada por el servidor; sigue en HTTP con el token en la URL), 13 (comandos SAM e inferencia asíncronos; AMG sin cancelación), 22 (`assist.propose` con el recuento real; la cola `predictions` sigue sin alimentarse), 25 (tamaño de entrada del modelo y nombres con apóstrofo; falta leer `task` de la metadata, hashear en streaming y limitar el zip) | 11, 12, 14, 16, 18, 20, 24 |
 | 05 Importación y exportación | 1–9 (YOLO, COCO y máscaras con ida y vuelta, índices densos, fondos, escritura a `.part`), 10, 11, 14, 18 | 19 (`data.yaml` avisa de que no hay partición; sigue apuntando val a train), 23 (nombres únicos en el dataset de entrenamiento; no revisado en la aumentación desde la galería) | 12, 13, 15–17, 20–22, 24, 25; los avisos de importación se calculan pero no se muestran en la interfaz |
 | 06 Audio, series, tabular, médico | 1–7, 9–12, 17, 27 | — | 8, 13–16, 18–26, 28 |
 | 07 Vídeo, galería, proyectos | 3–6, 8, 10, 11, 14, 17, 19, 22 | 7, 12, 13, 16, 21, 24 | 9, 15, 18, 20, 23 |
-| 08 Seguridad | 2, 3, 6, 8, 11, 15, 16, 17, 22, 23 | 5 (sin `fs` remove/rename; **la CSP sigue en `null`** y el ámbito de `fs`/asset sigue amplio), 9, 10, 12, 14, 19, 20, 21 | 1, 4, 7, 13, 18 |
+| 08 Seguridad | 1, 2, 3, 6, 8, 11, 15, 16, 17, 22, 23 | 5 (sin `fs` remove/rename; **la CSP sigue en `null`** y el ámbito de `fs`/asset sigue amplio), 9, 10, 12, 14, 19, 20, 21 | 4, 7, 13, 18 |
 
 ### Cambios de comportamiento que hay que conocer antes de publicar
 
@@ -54,14 +54,21 @@ Los números son los de cada informe. «Parcial» quiere decir que una parte del
 - **Vídeo:** borrar un track borra también sus cajas ya consolidadas; Supr sobre el único keyframe ya no borra el track.
 - **Clases:** borrar una clase con anotaciones pide confirmación con el recuento de lo que se pierde.
 - **Editor tabular:** carga la tabla entera antes de editar (antes guardaba solo las 100 primeras filas y truncaba el CSV).
+- **Inferencia ONNX con letterbox:** la imagen entra con su proporción y relleno gris 114, como en Ultralytics. Las detecciones de imágenes no cuadradas cambian respecto de la versión anterior y deberían acercarse a las del `.pt`. La clasificación escala el lado corto y recorta al centro.
+- **Tamaño de entrada:** un ONNX con tamaño fijo usa ese tamaño aunque la configuración diga otro.
+- **Cajas al borde:** se recortan extremo por extremo; las que caen enteras en el relleno se descartan.
+- **Inferencia `.pt`:** las clases se resuelven igual que en ONNX (mapeo, nombre, clase única o autocreación). Antes se descartaban en silencio las que no casaban por nombre.
+- **Servidor LAN:** la procedencia de las anotaciones la fija el servidor. Una predicción movida desde el cliente queda como `corrected`, y lo nuevo como `manual`.
+- **Cifrado:** audio, vídeo, CSV, grabaciones TTS, miniaturas de fotogramas y `mcp.json` entran cifrados y se leen descifrados. Antes, los que cifraba la conversión dejaban de leerse. ffmpeg trabaja sobre una copia en claro temporal (ver `docs/cifrado-en-reposo.md`).
+- **Grabación TTS:** solo admite las extensiones wav, webm, ogg, mp4, mp3, m4a y flac.
 
 ### Lo más importante que sigue abierto
 
 - **P2P (03):** casi todo el informe. Reparto de trabajo que asigna todo al anfitrión, reglas y roles congelados en los colaboradores, clases que no se sincronizan, borrados que reaparecen, escrituras sin verificar el rol. Tocan el protocolo y no se pueden comprobar sin dos nodos.
-- **Cifrado (08-1, 02-15):** audio, tabular, vídeo y miniaturas de un proyecto cifrado se escriben en claro.
 - **CSP y ámbito de Tauri (08-5, 02-7):** hay una política propuesta pero sin aplicar, porque no se pudo probar que la app arranque con ella.
 - **Claves de nube (08-7)** y **`.pt` como pickle (04-2)**.
-- **Letterbox en ONNX (04-6):** las imágenes no cuadradas entran deformadas al modelo.
+- **Orientación EXIF (04-8):** ningún módulo de Rust la aplica y el navegador sí. Un JPEG con orientación 6 u 8 puede dar coordenadas de inferencia y SAM transpuestas respecto de lo que se ve. Es transversal: afecta también a las dimensiones guardadas al subir.
+- **Servidor LAN (04-10):** HTTP en claro con el token en la URL.
 
 ## Lo más grave, por tema
 
